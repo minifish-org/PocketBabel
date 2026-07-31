@@ -9,6 +9,8 @@ interface ShadowingPanelProps {
   text: string;
   generateAudio: (sentence: string) => Promise<Blob>;
   lookupWord: (word: string) => Promise<string>;
+  playbackRate: number;
+  loopSentence: boolean;
   resetKey: string;
 }
 
@@ -23,9 +25,6 @@ interface DictionaryState {
   status: 'loading' | 'ready' | 'error';
 }
 
-const PLAYBACK_RATES = [0.75, 0.9, 1, 1.25];
-const REWIND_SECONDS = 0.5;
-
 function describeError(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
@@ -34,13 +33,12 @@ export function ShadowingPanel({
   text,
   generateAudio,
   lookupWord,
+  playbackRate,
+  loopSentence,
   resetKey,
 }: ShadowingPanelProps) {
   const sentences = useMemo(() => splitIntoShadowingSentences(text), [text]);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [playbackRate, setPlaybackRate] = useState(1);
-  const [rewindOnRelease, setRewindOnRelease] = useState(true);
-  const [loopSentence, setLoopSentence] = useState(false);
   const [loadingSentenceId, setLoadingSentenceId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -48,8 +46,7 @@ export function ShadowingPanel({
   const audioCacheRef = useRef(new Map<string, CachedAudio>());
   const audioPromiseCacheRef = useRef(new Map<string, Promise<HTMLAudioElement>>());
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
-  const isHoldingRef = useRef(false);
-  const holdRequestRef = useRef(0);
+  const playRequestRef = useRef(0);
   const dictionaryRequestRef = useRef(0);
   const sessionRef = useRef(0);
   const playbackRateRef = useRef(playbackRate);
@@ -84,9 +81,8 @@ export function ShadowingPanel({
 
   useEffect(() => {
     sessionRef.current += 1;
-    holdRequestRef.current += 1;
+    playRequestRef.current += 1;
     dictionaryRequestRef.current += 1;
-    isHoldingRef.current = false;
     releaseAudioCache();
     setActiveIndex(0);
     setLoadingSentenceId(null);
@@ -96,9 +92,8 @@ export function ShadowingPanel({
 
     return () => {
       sessionRef.current += 1;
-      holdRequestRef.current += 1;
+      playRequestRef.current += 1;
       dictionaryRequestRef.current += 1;
-      isHoldingRef.current = false;
       releaseAudioCache();
     };
   }, [text, resetKey]);
@@ -146,23 +141,19 @@ export function ShadowingPanel({
     }
   }
 
-  function pauseActiveAudio(shouldRewind: boolean) {
+  function pauseActiveAudio() {
     const audio = activeAudioRef.current;
     if (!audio) {
       return;
     }
 
     audio.pause();
-    if (shouldRewind) {
-      audio.currentTime = Math.max(0, audio.currentTime - REWIND_SECONDS);
-    }
     setIsPlaying(false);
   }
 
-  function selectSentence(index: number) {
-    holdRequestRef.current += 1;
-    isHoldingRef.current = false;
-    pauseActiveAudio(false);
+  function focusSentence(index: number) {
+    playRequestRef.current += 1;
+    pauseActiveAudio();
     const nextSentence = sentences[index];
     const nextAudio = nextSentence ? audioCacheRef.current.get(nextSentence.id)?.audio : null;
     if (nextAudio) {
@@ -173,23 +164,30 @@ export function ShadowingPanel({
     setErrorMessage('');
   }
 
-  async function startHoldPlayback() {
-    const sentence = sentences[activeIndex];
-    if (!sentence || isHoldingRef.current) {
+  async function toggleSentencePlayback(index: number) {
+    const sentence = sentences[index];
+    if (!sentence) {
       return;
     }
 
-    isHoldingRef.current = true;
-    const holdRequestId = holdRequestRef.current + 1;
-    holdRequestRef.current = holdRequestId;
+    const isCurrentSentence = index === activeIndex;
+    if (isCurrentSentence && isPlaying) {
+      playRequestRef.current += 1;
+      pauseActiveAudio();
+      return;
+    }
+
+    const playRequestId = playRequestRef.current + 1;
+    playRequestRef.current = playRequestId;
     const sessionId = sessionRef.current;
+    pauseActiveAudio();
+    setActiveIndex(index);
     setErrorMessage('');
 
     try {
       const audio = await getSentenceAudio(sentence, sessionId);
       if (
-        !isHoldingRef.current ||
-        holdRequestRef.current !== holdRequestId ||
+        playRequestRef.current !== playRequestId ||
         sessionRef.current !== sessionId
       ) {
         return;
@@ -198,11 +196,14 @@ export function ShadowingPanel({
       if (activeAudioRef.current && activeAudioRef.current !== audio) {
         activeAudioRef.current.pause();
       }
+      if (!isCurrentSentence || audio.ended) {
+        audio.currentTime = 0;
+      }
       activeAudioRef.current = audio;
       audio.playbackRate = playbackRateRef.current;
       audio.loop = loopSentenceRef.current;
       await audio.play();
-      if (isHoldingRef.current && holdRequestRef.current === holdRequestId) {
+      if (playRequestRef.current === playRequestId) {
         setIsPlaying(true);
       } else {
         audio.pause();
@@ -216,18 +217,9 @@ export function ShadowingPanel({
     }
   }
 
-  function endHoldPlayback() {
-    if (!isHoldingRef.current) {
-      return;
-    }
-    isHoldingRef.current = false;
-    holdRequestRef.current += 1;
-    pauseActiveAudio(rewindOnRelease);
-  }
-
   async function handleWordLookup(word: string, sentenceIndex: number) {
     if (sentenceIndex !== activeIndex) {
-      selectSentence(sentenceIndex);
+      focusSentence(sentenceIndex);
     }
     const requestId = dictionaryRequestRef.current + 1;
     dictionaryRequestRef.current = requestId;
@@ -275,15 +267,17 @@ export function ShadowingPanel({
                 key={sentence.id}
                 className={`shadowing-sentence ${
                   sentenceIndex === activeIndex ? 'shadowing-sentence-active' : ''
+                } ${
+                  sentenceIndex === activeIndex && isPlaying ? 'shadowing-sentence-playing' : ''
                 }`}
                 role="button"
                 tabIndex={0}
                 aria-current={sentenceIndex === activeIndex ? 'true' : undefined}
-                onClick={() => selectSentence(sentenceIndex)}
+                onClick={() => void toggleSentencePlayback(sentenceIndex)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    selectSentence(sentenceIndex);
+                    void toggleSentencePlayback(sentenceIndex);
                   }
                 }}
               >
@@ -311,64 +305,13 @@ export function ShadowingPanel({
             ))}
           </div>
 
-          <div className="shadowing-controls">
-            <label>
-              Speed
-              <select
-                value={playbackRate}
-                onChange={(event) => setPlaybackRate(Number(event.target.value))}
-              >
-                {PLAYBACK_RATES.map((rate) => (
-                  <option key={rate} value={rate}>
-                    {rate}×
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="check-control">
-              <input
-                type="checkbox"
-                checked={rewindOnRelease}
-                onChange={(event) => setRewindOnRelease(event.target.checked)}
-              />
-              Release rewinds 0.5s
-            </label>
-            <label className="check-control">
-              <input
-                type="checkbox"
-                checked={loopSentence}
-                onChange={(event) => setLoopSentence(event.target.checked)}
-              />
-              Loop sentence
-            </label>
-          </div>
-
-          <button
-            type="button"
-            className={`hold-to-play ${isPlaying ? 'hold-to-play-active' : ''}`}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              void startHoldPlayback();
-            }}
-            onPointerUp={endHoldPlayback}
-            onPointerCancel={endHoldPlayback}
-            onLostPointerCapture={endHoldPlayback}
-            onKeyDown={(event) => {
-              if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
-                event.preventDefault();
-                void startHoldPlayback();
-              }
-            }}
-            onKeyUp={(event) => {
-              if (event.key === ' ' || event.key === 'Enter') {
-                event.preventDefault();
-                endHoldPlayback();
-              }
-            }}
-          >
-            {isLoadingActive ? 'Preparing sentence audio…' : isPlaying ? 'Playing — release to pause' : 'Hold to play'}
-          </button>
+          <p className="shadowing-playback-hint" aria-live="polite">
+            {isLoadingActive
+              ? `Preparing sentence ${activeIndex + 1}…`
+              : isPlaying
+                ? 'Playing · tap the current sentence again to pause'
+                : 'Tap a sentence to play'}
+          </p>
 
           {errorMessage && (
             <p className="shadowing-error" role="alert">

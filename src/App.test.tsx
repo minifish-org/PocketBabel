@@ -68,6 +68,7 @@ describe('App settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Shadowing' }));
 
     expect(screen.getByLabelText('English shadowing text')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hold to play' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: 'Translation direction' })).not.toBeInTheDocument();
     expect(within(modeNavigation).getByRole('button', { name: 'Translate' })).not.toHaveAttribute(
       'aria-current',
@@ -85,6 +86,7 @@ describe('App settings', () => {
     expect(screen.getByLabelText('English shadowing text')).toHaveValue(
       'Hello world. How are you?',
     );
+    expect(screen.getByRole('option', { name: '0.5×' })).toBeInTheDocument();
     expect(screen.getByLabelText('Shadowing sentences').children).toHaveLength(2);
   });
 });

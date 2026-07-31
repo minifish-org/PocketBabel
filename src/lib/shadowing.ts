@@ -8,6 +8,8 @@ export interface ShadowingToken {
   isWord: boolean;
 }
 
+export const SHADOWING_PLAYBACK_RATES = [0.5, 0.75, 0.9, 1, 1.25] as const;
+
 const ENGLISH_WORD_PATTERN = /^[A-Za-z]+(?:['’-][A-Za-z]+)*$/;
 const TOKEN_PATTERN = /([A-Za-z]+(?:['’-][A-Za-z]+)*)/g;
 

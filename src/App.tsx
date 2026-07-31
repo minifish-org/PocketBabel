@@ -11,6 +11,7 @@ import {
   writeProviderSettings,
   type ProviderSettings,
 } from './lib/providerSettings';
+import { SHADOWING_PLAYBACK_RATES } from './lib/shadowing';
 import {
   DEFAULT_DIRECTION,
   getDirectionChangeTextState,
@@ -30,6 +31,8 @@ function App() {
   const [inputText, setInputText] = useState('');
   const [outputText, setOutputText] = useState('');
   const [shadowingText, setShadowingText] = useState('');
+  const [shadowingPlaybackRate, setShadowingPlaybackRate] = useState(1);
+  const [loopShadowingSentence, setLoopShadowingSentence] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
@@ -356,47 +359,6 @@ function App() {
           </nav>
         </header>
 
-        {mode === 'translate' && (
-          <section
-            className="direction-bar"
-            role="tablist"
-            aria-label="Translation direction"
-            onKeyDown={handleDirectionKeyDown}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={direction === 'en-zh'}
-              tabIndex={direction === 'en-zh' ? 0 : -1}
-              className={`direction-tab ${direction === 'en-zh' ? 'direction-tab-active' : ''}`}
-              onClick={() => handleDirectionChange('en-zh')}
-              disabled={isBusy}
-            >
-              {'English -> Chinese'}
-            </button>
-            <button
-              className="swap-button"
-              type="button"
-              onClick={handleSwap}
-              disabled={isBusy}
-              aria-label="Swap direction"
-            >
-              ⇄
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={direction === 'zh-en'}
-              tabIndex={direction === 'zh-en' ? 0 : -1}
-              className={`direction-tab ${direction === 'zh-en' ? 'direction-tab-active' : ''}`}
-              onClick={() => handleDirectionChange('zh-en')}
-              disabled={isBusy}
-            >
-              {'Chinese -> English'}
-            </button>
-          </section>
-        )}
-
         <section className="settings-card" aria-label="Settings">
           <button
             type="button"
@@ -520,6 +482,71 @@ function App() {
           )}
         </section>
 
+        {mode === 'translate' ? (
+          <section
+            className="direction-bar"
+            role="tablist"
+            aria-label="Translation direction"
+            onKeyDown={handleDirectionKeyDown}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={direction === 'en-zh'}
+              tabIndex={direction === 'en-zh' ? 0 : -1}
+              className={`direction-tab ${direction === 'en-zh' ? 'direction-tab-active' : ''}`}
+              onClick={() => handleDirectionChange('en-zh')}
+              disabled={isBusy}
+            >
+              {'English -> Chinese'}
+            </button>
+            <button
+              className="swap-button"
+              type="button"
+              onClick={handleSwap}
+              disabled={isBusy}
+              aria-label="Swap direction"
+            >
+              ⇄
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={direction === 'zh-en'}
+              tabIndex={direction === 'zh-en' ? 0 : -1}
+              className={`direction-tab ${direction === 'zh-en' ? 'direction-tab-active' : ''}`}
+              onClick={() => handleDirectionChange('zh-en')}
+              disabled={isBusy}
+            >
+              {'Chinese -> English'}
+            </button>
+          </section>
+        ) : (
+          <section className="shadowing-settings-bar" aria-label="Shadowing playback settings">
+            <label>
+              <span>Speed</span>
+              <select
+                value={shadowingPlaybackRate}
+                onChange={(event) => setShadowingPlaybackRate(Number(event.target.value))}
+              >
+                {SHADOWING_PLAYBACK_RATES.map((rate) => (
+                  <option key={rate} value={rate}>
+                    {rate}×
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="check-control">
+              <input
+                type="checkbox"
+                checked={loopShadowingSentence}
+                onChange={(event) => setLoopShadowingSentence(event.target.checked)}
+              />
+              Loop sentence
+            </label>
+          </section>
+        )}
+
         {errorMessage && (
           <div className="error-banner" role="alert">
             {errorMessage}
@@ -621,6 +648,8 @@ function App() {
               text={shadowingText}
               generateAudio={generateEnglishSentenceAudio}
               lookupWord={lookupEnglishWord}
+              playbackRate={shadowingPlaybackRate}
+              loopSentence={loopShadowingSentence}
               resetKey={shadowingResetKey}
             />
           </>
