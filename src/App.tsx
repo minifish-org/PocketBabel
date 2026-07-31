@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
-import { requestOpenAICompatibleSpeech } from './lib/apiSpeech';
+import { ShadowingPanel } from './components/ShadowingPanel';
+import {
+  requestOpenAICompatibleSpeech,
+  requestOpenAICompatibleSpeechForLanguage,
+} from './lib/apiSpeech';
 import { translateWithOpenAICompatibleApi } from './lib/apiTranslation';
 import {
   readProviderSettings,
@@ -15,13 +19,17 @@ import {
   type Direction,
 } from './lib/translation';
 
+type AppMode = 'translate' | 'shadowing';
+
 function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioObjectUrlRef = useRef<string | null>(null);
   const speechRequestIdRef = useRef(0);
+  const [mode, setMode] = useState<AppMode>('translate');
   const [direction, setDirection] = useState<Direction>(DEFAULT_DIRECTION);
   const [inputText, setInputText] = useState('');
   const [outputText, setOutputText] = useState('');
+  const [shadowingText, setShadowingText] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
@@ -48,6 +56,8 @@ function App() {
   const sourceCount = inputText.trim().length;
   const outputCount = outputText.trim().length;
   const outputPlaceholder = 'Translation appears here';
+  const englishText = direction === 'en-zh' ? inputText : outputText;
+  const shadowingResetKey = `${providerSettings.baseUrl}|${providerSettings.ttsModel}|${providerSettings.apiKey}`;
 
   function updateProviderSettings(nextSettings: ProviderSettings) {
     cancelSpeechPlayback();
@@ -75,6 +85,25 @@ function App() {
 
   function handleSwap() {
     handleDirectionChange(swapDirection(direction));
+  }
+
+  function handleModeChange(nextMode: AppMode) {
+    if (nextMode === mode) {
+      return;
+    }
+    cancelSpeechPlayback();
+    setMode(nextMode);
+    setErrorMessage('');
+    setIsEditingSource(false);
+  }
+
+  function handlePracticeEnglish() {
+    const text = englishText.trim();
+    if (!text) {
+      return;
+    }
+    setShadowingText(text);
+    handleModeChange('shadowing');
   }
 
   function handleDirectionKeyDown(event: React.KeyboardEvent<HTMLElement>) {
@@ -292,6 +321,14 @@ function App() {
     startBrowserSpeech(text, requestId);
   }
 
+  function generateEnglishSentenceAudio(sentence: string) {
+    return requestOpenAICompatibleSpeechForLanguage(providerSettings, 'en', sentence);
+  }
+
+  function lookupEnglishWord(word: string) {
+    return translateWithOpenAICompatibleApi(providerSettings, 'en-zh', word);
+  }
+
   return (
     <main className={`shell ${isEditingSource ? 'shell-editing' : ''}`}>
       <section className="app-shell">
@@ -299,46 +336,66 @@ function App() {
           <div className="brand-block">
             <p className="eyebrow">PocketBabel</p>
           </div>
+          <nav className="mode-switch" aria-label="App mode">
+            <button
+              type="button"
+              className={`mode-tab ${mode === 'translate' ? 'mode-tab-active' : ''}`}
+              aria-current={mode === 'translate' ? 'page' : undefined}
+              onClick={() => handleModeChange('translate')}
+            >
+              Translate
+            </button>
+            <button
+              type="button"
+              className={`mode-tab ${mode === 'shadowing' ? 'mode-tab-active' : ''}`}
+              aria-current={mode === 'shadowing' ? 'page' : undefined}
+              onClick={() => handleModeChange('shadowing')}
+            >
+              Shadowing
+            </button>
+          </nav>
         </header>
 
-        <section
-          className="direction-bar"
-          role="tablist"
-          aria-label="Translation direction"
-          onKeyDown={handleDirectionKeyDown}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={direction === 'en-zh'}
-            tabIndex={direction === 'en-zh' ? 0 : -1}
-            className={`direction-tab ${direction === 'en-zh' ? 'direction-tab-active' : ''}`}
-            onClick={() => handleDirectionChange('en-zh')}
-            disabled={isBusy}
+        {mode === 'translate' && (
+          <section
+            className="direction-bar"
+            role="tablist"
+            aria-label="Translation direction"
+            onKeyDown={handleDirectionKeyDown}
           >
-            {'English -> Chinese'}
-          </button>
-          <button
-            className="swap-button"
-            type="button"
-            onClick={handleSwap}
-            disabled={isBusy}
-            aria-label="Swap direction"
-          >
-            ⇄
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={direction === 'zh-en'}
-            tabIndex={direction === 'zh-en' ? 0 : -1}
-            className={`direction-tab ${direction === 'zh-en' ? 'direction-tab-active' : ''}`}
-            onClick={() => handleDirectionChange('zh-en')}
-            disabled={isBusy}
-          >
-            {'Chinese -> English'}
-          </button>
-        </section>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={direction === 'en-zh'}
+              tabIndex={direction === 'en-zh' ? 0 : -1}
+              className={`direction-tab ${direction === 'en-zh' ? 'direction-tab-active' : ''}`}
+              onClick={() => handleDirectionChange('en-zh')}
+              disabled={isBusy}
+            >
+              {'English -> Chinese'}
+            </button>
+            <button
+              className="swap-button"
+              type="button"
+              onClick={handleSwap}
+              disabled={isBusy}
+              aria-label="Swap direction"
+            >
+              ⇄
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={direction === 'zh-en'}
+              tabIndex={direction === 'zh-en' ? 0 : -1}
+              className={`direction-tab ${direction === 'zh-en' ? 'direction-tab-active' : ''}`}
+              onClick={() => handleDirectionChange('zh-en')}
+              disabled={isBusy}
+            >
+              {'Chinese -> English'}
+            </button>
+          </section>
+        )}
 
         <section className="settings-card" aria-label="Settings">
           <button
@@ -469,63 +526,105 @@ function App() {
           </div>
         )}
 
-        <section className="workspace">
-          <div className="editor-card">
-            <div className="editor-head">
-              <strong className="editor-title">{definition.sourceLabel}</strong>
-              <div className="editor-actions">
-                <span className="editor-stat">{sourceCount} chars</span>
+        {mode === 'translate' ? (
+          <>
+            <section className="workspace">
+              <div className="editor-card">
+                <div className="editor-head">
+                  <strong className="editor-title">{definition.sourceLabel}</strong>
+                  <div className="editor-actions">
+                    <span className="editor-stat">{sourceCount} chars</span>
+                    {direction === 'en-zh' && inputText.trim() && (
+                      <button type="button" className="ghost-chip" onClick={handlePracticeEnglish}>
+                        Practice
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <textarea
+                  id="source-text"
+                  rows={8}
+                  value={inputText}
+                  aria-label={`${definition.sourceLabel} source text`}
+                  onChange={(event) => {
+                    setInputText(event.target.value);
+                    setCopyState('idle');
+                  }}
+                  onFocus={() => setIsEditingSource(true)}
+                  onBlur={() => setIsEditingSource(false)}
+                  placeholder={definition.sampleInput}
+                />
               </div>
-            </div>
-            <textarea
-              id="source-text"
-              rows={8}
-              value={inputText}
-              onChange={(event) => {
-                setInputText(event.target.value);
-                setCopyState('idle');
-              }}
-              onFocus={() => setIsEditingSource(true)}
-              onBlur={() => setIsEditingSource(false)}
-              placeholder={definition.sampleInput}
-            />
-          </div>
 
-          <div className="editor-card">
-            <div className="editor-head">
-              <strong className="editor-title">{definition.targetLabel}</strong>
-              <div className="editor-actions">
-                <span className="editor-stat">{outputCount} chars</span>
-                {canSpeakOutput && (
-                  <button
-                    type="button"
-                    className="ghost-chip"
-                    onClick={handleSpeakOutput}
-                    disabled={!outputText.trim()}
-                  >
-                    {isSpeaking ? 'Stop' : 'Speak'}
-                  </button>
-                )}
-                <button type="button" className="ghost-chip" onClick={handleCopyOutput} disabled={!outputText.trim()}>
-                  {copyState === 'copied' ? 'Copied' : copyState === 'error' ? 'Copy failed' : 'Copy'}
-                </button>
+              <div className="editor-card">
+                <div className="editor-head">
+                  <strong className="editor-title">{definition.targetLabel}</strong>
+                  <div className="editor-actions">
+                    <span className="editor-stat">{outputCount} chars</span>
+                    {direction === 'zh-en' && outputText.trim() && (
+                      <button type="button" className="ghost-chip" onClick={handlePracticeEnglish}>
+                        Practice
+                      </button>
+                    )}
+                    {canSpeakOutput && (
+                      <button
+                        type="button"
+                        className="ghost-chip"
+                        onClick={handleSpeakOutput}
+                        disabled={!outputText.trim()}
+                      >
+                        {isSpeaking ? 'Stop' : 'Speak'}
+                      </button>
+                    )}
+                    <button type="button" className="ghost-chip" onClick={handleCopyOutput} disabled={!outputText.trim()}>
+                      {copyState === 'copied' ? 'Copied' : copyState === 'error' ? 'Copy failed' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  id="translated-text"
+                  rows={8}
+                  value={outputText}
+                  readOnly
+                  placeholder={outputPlaceholder}
+                />
               </div>
-            </div>
-            <textarea
-              id="translated-text"
-              rows={8}
-              value={outputText}
-              readOnly
-              placeholder={outputPlaceholder}
-            />
-          </div>
-        </section>
+            </section>
 
-        <section className="actions actions-single">
-          <button type="button" className="primary-action" onClick={handleTranslate} disabled={isBusy}>
-            Translate
-          </button>
-        </section>
+            <section className="actions actions-single">
+              <button type="button" className="primary-action" onClick={handleTranslate} disabled={isBusy}>
+                Translate
+              </button>
+            </section>
+          </>
+        ) : (
+          <>
+            <section className="shadowing-source-card" aria-labelledby="shadowing-source-title">
+              <div className="editor-head">
+                <div>
+                  <p className="eyebrow">Material</p>
+                  <strong id="shadowing-source-title" className="editor-title">English script</strong>
+                </div>
+                <span className="editor-stat">{shadowingText.trim().length} chars</span>
+              </div>
+              <textarea
+                rows={5}
+                value={shadowingText}
+                onChange={(event) => setShadowingText(event.target.value)}
+                placeholder="Paste or type English text here…"
+                aria-label="English shadowing text"
+                spellCheck
+              />
+            </section>
+
+            <ShadowingPanel
+              text={shadowingText}
+              generateAudio={generateEnglishSentenceAudio}
+              lookupWord={lookupEnglishWord}
+              resetKey={shadowingResetKey}
+            />
+          </>
+        )}
       </section>
     </main>
   );

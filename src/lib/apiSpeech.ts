@@ -12,8 +12,14 @@ type LocalNetworkRequestInit = RequestInit & { targetAddressSpace?: 'local' };
 export const ZH_TTS_VOICE = 'zf_xiaoxiao';
 export const EN_US_TTS_VOICE = 'af_bella';
 
+export type SpeechLanguage = 'en' | 'zh';
+
+export function getTtsVoiceForLanguage(language: SpeechLanguage): string {
+  return language === 'zh' ? ZH_TTS_VOICE : EN_US_TTS_VOICE;
+}
+
 export function getTtsVoiceForDirection(direction: Direction): string {
-  return direction === 'en-zh' ? ZH_TTS_VOICE : EN_US_TTS_VOICE;
+  return getTtsVoiceForLanguage(direction === 'en-zh' ? 'zh' : 'en');
 }
 
 function buildAudioSpeechUrl(baseUrl: string): string {
@@ -42,6 +48,18 @@ async function readApiError(response: Response): Promise<string> {
 export async function requestOpenAICompatibleSpeech(
   settings: ProviderSettings,
   direction: Direction,
+  text: string,
+): Promise<Blob> {
+  return requestOpenAICompatibleSpeechForLanguage(
+    settings,
+    direction === 'en-zh' ? 'zh' : 'en',
+    text,
+  );
+}
+
+export async function requestOpenAICompatibleSpeechForLanguage(
+  settings: ProviderSettings,
+  language: SpeechLanguage,
   text: string,
 ): Promise<Blob> {
   const baseUrl = settings.baseUrl.trim();
@@ -74,7 +92,7 @@ export async function requestOpenAICompatibleSpeech(
     body: JSON.stringify({
       model,
       input,
-      voice: getTtsVoiceForDirection(direction),
+      voice: getTtsVoiceForLanguage(language),
       response_format: 'mp3',
     }),
     targetAddressSpace: 'local',

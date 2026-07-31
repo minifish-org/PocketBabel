@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { PROVIDER_SETTINGS_STORAGE_KEY } from './lib/providerSettings';
@@ -53,5 +53,38 @@ describe('App settings', () => {
     expect(screen.getByLabelText('Model')).toHaveValue('local/chat');
     expect(screen.getByLabelText('TTS Model')).toHaveValue('local/tts-voice-design');
     expect(screen.queryByText('Browser built-in')).not.toBeInTheDocument();
+  });
+
+  it('keeps translation and direct shadowing in separate modes', () => {
+    render(<App />);
+    const modeNavigation = screen.getByRole('navigation', { name: 'App mode' });
+
+    expect(within(modeNavigation).getByRole('button', { name: 'Translate' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.queryByLabelText('English shadowing text')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Shadowing' }));
+
+    expect(screen.getByLabelText('English shadowing text')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Translation direction' })).not.toBeInTheDocument();
+    expect(within(modeNavigation).getByRole('button', { name: 'Translate' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  it('can send English from translation into the shadowing workspace', () => {
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText('English source text'), {
+      target: { value: 'Hello world. How are you?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
+
+    expect(screen.getByLabelText('English shadowing text')).toHaveValue(
+      'Hello world. How are you?',
+    );
+    expect(screen.getByLabelText('Shadowing sentences').children).toHaveLength(2);
   });
 });

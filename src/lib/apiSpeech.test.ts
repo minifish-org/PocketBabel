@@ -3,7 +3,9 @@ import {
   EN_US_TTS_VOICE,
   ZH_TTS_VOICE,
   getTtsVoiceForDirection,
+  getTtsVoiceForLanguage,
   requestOpenAICompatibleSpeech,
+  requestOpenAICompatibleSpeechForLanguage,
 } from './apiSpeech';
 import { DEFAULT_PROVIDER_SETTINGS } from './providerSettings';
 
@@ -17,6 +19,31 @@ describe('OpenAI-compatible API speech', () => {
     expect(EN_US_TTS_VOICE).toBe('af_bella');
     expect(getTtsVoiceForDirection('en-zh')).toBe('zf_xiaoxiao');
     expect(getTtsVoiceForDirection('zh-en')).toBe('af_bella');
+    expect(getTtsVoiceForLanguage('en')).toBe('af_bella');
+    expect(getTtsVoiceForLanguage('zh')).toBe('zf_xiaoxiao');
+  });
+
+  it('can request an English voice independently of translation direction', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(new Blob(['ID3'], { type: 'audio/mpeg' }), { status: 200 }),
+    );
+
+    await requestOpenAICompatibleSpeechForLanguage(
+      {
+        ...DEFAULT_PROVIDER_SETTINGS,
+        apiKey: 'test-key',
+      },
+      'en',
+      'Shadow this sentence.',
+    );
+
+    const request = vi.mocked(globalThis.fetch).mock.calls[0]?.[1];
+    expect(JSON.parse(String(request?.body))).toEqual(
+      expect.objectContaining({
+        input: 'Shadow this sentence.',
+        voice: 'af_bella',
+      }),
+    );
   });
 
   it('posts audio speech requests with the configured TTS model, voice, and MP3 format', async () => {
