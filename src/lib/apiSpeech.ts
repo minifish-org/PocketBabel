@@ -1,13 +1,15 @@
 import type { ProviderSettings } from './providerSettings';
 import type { Direction } from './translation';
+import {
+  localNetworkRequestOptions,
+  type LocalNetworkRequestInit,
+} from './networkRequest';
 
 interface ApiErrorResponse {
   error?: {
     message?: string;
   };
 }
-
-type LocalNetworkRequestInit = RequestInit & { targetAddressSpace?: 'local' };
 
 export const ZH_TTS_VOICE = 'zf_xiaoxiao';
 export const EN_US_TTS_VOICE = 'af_bella';
@@ -95,7 +97,7 @@ export async function requestOpenAICompatibleSpeechForLanguage(
       voice: getTtsVoiceForLanguage(language),
       response_format: 'mp3',
     }),
-    targetAddressSpace: 'local',
+    ...localNetworkRequestOptions(baseUrl),
   };
   let response: Response;
 

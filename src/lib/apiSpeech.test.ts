@@ -59,7 +59,7 @@ describe('OpenAI-compatible API speech', () => {
       {
         ...DEFAULT_PROVIDER_SETTINGS,
         apiKey: 'test-key',
-        baseUrl: 'http://example.test/v1/',
+        baseUrl: 'http://127.0.0.1:8000/v1/',
         ttsModel: 'local/tts',
       },
       'en-zh',
@@ -68,7 +68,7 @@ describe('OpenAI-compatible API speech', () => {
 
     expect(audio.type).toBe('audio/mpeg');
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://example.test/v1/audio/speech',
+      'http://127.0.0.1:8000/v1/audio/speech',
       expect.objectContaining({
         method: 'POST',
         targetAddressSpace: 'local',
@@ -84,6 +84,30 @@ describe('OpenAI-compatible API speech', () => {
       voice: 'zf_xiaoxiao',
       response_format: 'mp3',
     });
+  });
+
+  it('does not mark public OpenRouter speech requests as local-network traffic', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(new Blob(['ID3'], { type: 'audio/mpeg' }), { status: 200 }),
+    );
+
+    await requestOpenAICompatibleSpeechForLanguage(
+      {
+        ...DEFAULT_PROVIDER_SETTINGS,
+        apiKey: 'test-key',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        ttsModel: 'hexgrad/kokoro-82m',
+      },
+      'en',
+      'Hello',
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://openrouter.ai/api/v1/audio/speech',
+      expect.not.objectContaining({
+        targetAddressSpace: expect.anything(),
+      }),
+    );
   });
 
   it('requires a TTS model before calling the API', async () => {

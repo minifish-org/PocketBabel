@@ -1,5 +1,9 @@
 import { getDirectionDefinition, type Direction } from './translation';
 import type { ProviderSettings } from './providerSettings';
+import {
+  localNetworkRequestOptions,
+  type LocalNetworkRequestInit,
+} from './networkRequest';
 
 interface ChatCompletionResponse {
   choices?: Array<{
@@ -11,8 +15,6 @@ interface ChatCompletionResponse {
     message?: string;
   };
 }
-
-type LocalNetworkRequestInit = RequestInit & { targetAddressSpace?: 'local' };
 
 const ENGLISH_SENTENCE_MARKER_WORDS = new Set([
   'i',
@@ -212,7 +214,7 @@ export async function translateWithOpenAICompatibleApi(
         },
       ],
     }),
-    targetAddressSpace: 'local',
+    ...localNetworkRequestOptions(baseUrl),
   };
   let response: Response;
 
