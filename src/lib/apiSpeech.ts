@@ -1,9 +1,5 @@
 import type { ProviderSettings } from './providerSettings';
 import type { Direction } from './translation';
-import {
-  localNetworkRequestOptions,
-  type LocalNetworkRequestInit,
-} from './networkRequest';
 
 interface ApiErrorResponse {
   error?: {
@@ -85,7 +81,7 @@ export async function requestOpenAICompatibleSpeechForLanguage(
     throw new Error('Text is required for API speech.');
   }
 
-  const requestInit: LocalNetworkRequestInit = {
+  const requestInit: RequestInit = {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -97,7 +93,6 @@ export async function requestOpenAICompatibleSpeechForLanguage(
       voice: getTtsVoiceForLanguage(language),
       response_format: 'mp3',
     }),
-    ...localNetworkRequestOptions(baseUrl),
   };
   let response: Response;
 

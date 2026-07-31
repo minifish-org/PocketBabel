@@ -21,7 +21,7 @@ describe('OpenAI-compatible API translation', () => {
       {
         ...DEFAULT_PROVIDER_SETTINGS,
         apiKey: 'test-key',
-        baseUrl: 'http://192.168.1.23/v1/',
+        baseUrl: 'http://example.test/v1/',
         model: 'custom/chat',
       },
       'en-zh',
@@ -30,10 +30,9 @@ describe('OpenAI-compatible API translation', () => {
 
     expect(output).toBe('你好');
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://192.168.1.23/v1/chat/completions',
+      'http://example.test/v1/chat/completions',
       expect.objectContaining({
         method: 'POST',
-        targetAddressSpace: 'local',
         headers: {
           Authorization: 'Bearer test-key',
           'Content-Type': 'application/json',
@@ -54,35 +53,6 @@ describe('OpenAI-compatible API translation', () => {
         },
       ],
     });
-  });
-
-  it('does not mark public OpenRouter requests as local-network traffic', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          choices: [{ message: { content: '你好' } }],
-        }),
-        { status: 200 },
-      ),
-    );
-
-    await translateWithOpenAICompatibleApi(
-      {
-        ...DEFAULT_PROVIDER_SETTINGS,
-        apiKey: 'test-key',
-        baseUrl: 'https://openrouter.ai/api/v1',
-        model: 'deepseek/deepseek-v4-flash',
-      },
-      'en-zh',
-      'Hello',
-    );
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://openrouter.ai/api/v1/chat/completions',
-      expect.not.objectContaining({
-        targetAddressSpace: expect.anything(),
-      }),
-    );
   });
 
   it('uses a dictionary prompt for English words and short phrases', async () => {

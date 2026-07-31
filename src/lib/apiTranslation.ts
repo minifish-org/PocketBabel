@@ -1,9 +1,5 @@
 import { getDirectionDefinition, type Direction } from './translation';
 import type { ProviderSettings } from './providerSettings';
-import {
-  localNetworkRequestOptions,
-  type LocalNetworkRequestInit,
-} from './networkRequest';
 
 interface ChatCompletionResponse {
   choices?: Array<{
@@ -195,7 +191,7 @@ export async function translateWithOpenAICompatibleApi(
     throw new Error('Model is required for API translation.');
   }
 
-  const requestInit: LocalNetworkRequestInit = {
+  const requestInit: RequestInit = {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -214,7 +210,6 @@ export async function translateWithOpenAICompatibleApi(
         },
       ],
     }),
-    ...localNetworkRequestOptions(baseUrl),
   };
   let response: Response;
 
