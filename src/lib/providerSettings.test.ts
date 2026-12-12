@@ -3,8 +3,8 @@ import {
   DEFAULT_PROVIDER_SETTINGS,
   PROVIDER_SETTINGS_STORAGE_KEY,
   normalizeProviderSettings,
-  readProviderSettings,
-  writeProviderSettings,
+  readPreferences,
+  writePreferences,
 } from './providerSettings';
 
 function createMemoryStorage(): Storage {
@@ -23,7 +23,7 @@ function createMemoryStorage(): Storage {
 }
 
 describe('provider settings', () => {
-  it('defaults to OpenAI-compatible API mode', () => {
+  it('keeps OpenAI-compatible endpoint defaults', () => {
     expect(DEFAULT_PROVIDER_SETTINGS).toEqual({
       baseUrl: 'http://localhost:11435',
       apiKey: '',
@@ -72,11 +72,11 @@ describe('provider settings', () => {
       ttsModel: 'local/tts-voice-design',
     };
 
-    writeProviderSettings(settings, storage);
+    writePreferences({ provider: settings, engine: 'api', rememberKey: true }, storage);
 
     expect(storage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)).toContain('local/chat');
     expect(storage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)).toContain('local/tts-voice-design');
-    expect(readProviderSettings(storage)).toEqual(settings);
+    expect(readPreferences(storage).provider).toEqual(settings);
   });
 
   it('drops legacy provider mode values from saved settings', () => {

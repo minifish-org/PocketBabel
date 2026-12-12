@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "verify:offline": "npm run build && node scripts/verify-offline.mjs",
     "pages:deploy": "npm run build && npx wrangler pages deploy dist --project-name pocketbabel",
     "pages:deploy:production": "npm run build && npx wrangler pages deploy dist --project-name pocketbabel --branch main"
   },

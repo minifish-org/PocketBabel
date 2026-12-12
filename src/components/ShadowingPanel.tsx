@@ -1,4 +1,6 @@
+import { useLabels } from '../lib/labels';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import {
   splitIntoShadowingSentences,
   tokenizeShadowingSentence,
@@ -37,6 +39,7 @@ export function ShadowingPanel({
   loopSentence,
   resetKey,
 }: ShadowingPanelProps) {
+  const { t, zh } = useLabels();
   const sentences = useMemo(() => splitIntoShadowingSentences(text), [text]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [loadingSentenceId, setLoadingSentenceId] = useState<string | null>(null);
@@ -186,10 +189,7 @@ export function ShadowingPanel({
 
     try {
       const audio = await getSentenceAudio(sentence, sessionId);
-      if (
-        playRequestRef.current !== playRequestId ||
-        sessionRef.current !== sessionId
-      ) {
+      if (playRequestRef.current !== playRequestId || sessionRef.current !== sessionId) {
         return;
       }
 
@@ -209,7 +209,7 @@ export function ShadowingPanel({
         audio.pause();
       }
     } catch (error) {
-      if (sessionRef.current === sessionId) {
+      if (sessionRef.current === sessionId && playRequestRef.current === playRequestId) {
         setLoadingSentenceId(null);
         setIsPlaying(false);
         setErrorMessage(describeError(error, 'Could not prepare sentence audio.'));
@@ -246,22 +246,19 @@ export function ShadowingPanel({
   return (
     <section className="shadowing-card" aria-labelledby="shadowing-title">
       <div className="shadowing-head">
-        <div>
-          <p className="eyebrow">Practice</p>
-          <h2 id="shadowing-title">English shadowing</h2>
-        </div>
+        <h2 id="shadowing-title">{t('Sentence practice')}</h2>
         <span className="shadowing-count">
-          {sentences.length ? `${activeIndex + 1} / ${sentences.length}` : 'No English text'}
+          {sentences.length ? `${activeIndex + 1} / ${sentences.length}` : t('No English text')}
         </span>
       </div>
 
       {!sentences.length ? (
         <p className="shadowing-empty">
-          Enter English text, or translate Chinese into English, to start sentence practice.
+          {t('Enter English text, or translate Chinese into English, to start sentence practice.')}
         </p>
       ) : (
         <>
-          <div className="shadowing-sentences" aria-label="Shadowing sentences">
+          <div className="shadowing-sentences" aria-label={t('Shadowing sentences')}>
             {sentences.map((sentence, sentenceIndex) => (
               <div
                 key={sentence.id}
@@ -270,18 +267,34 @@ export function ShadowingPanel({
                 } ${
                   sentenceIndex === activeIndex && isPlaying ? 'shadowing-sentence-playing' : ''
                 }`}
-                role="button"
-                tabIndex={0}
                 aria-current={sentenceIndex === activeIndex ? 'true' : undefined}
                 onClick={() => void toggleSentencePlayback(sentenceIndex)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    void toggleSentencePlayback(sentenceIndex);
-                  }
-                }}
               >
-                <span className="sentence-number">{sentenceIndex + 1}</span>
+                <button
+                  type="button"
+                  className="sentence-number"
+                  aria-label={
+                    zh
+                      ? `${isPlaying && activeIndex === sentenceIndex ? '暂停' : '播放'}第 ${sentenceIndex + 1} 句`
+                      : `${isPlaying && activeIndex === sentenceIndex ? 'Pause' : 'Play'} sentence ${sentenceIndex + 1}`
+                  }
+                  disabled={loadingSentenceId === sentence.id}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void toggleSentencePlayback(sentenceIndex);
+                  }}
+                >
+                  <Icon
+                    name={
+                      loadingSentenceId === sentence.id
+                        ? 'spin'
+                        : isPlaying && activeIndex === sentenceIndex
+                          ? 'pause'
+                          : 'play'
+                    }
+                    size={17}
+                  />
+                </button>
                 <span className="sentence-text">
                   {tokenizeShadowingSentence(sentence.text).map((token, tokenIndex) =>
                     token.isWord ? (
@@ -307,15 +320,17 @@ export function ShadowingPanel({
 
           <p className="shadowing-playback-hint" aria-live="polite">
             {isLoadingActive
-              ? `Preparing sentence ${activeIndex + 1}…`
+              ? zh
+                ? `正在准备第 ${activeIndex + 1} 句…`
+                : `Preparing sentence ${activeIndex + 1}…`
               : isPlaying
-                ? 'Playing · tap the current sentence again to pause'
-                : 'Tap a sentence to play'}
+                ? t('Playing · tap the current sentence again to pause')
+                : t('Press play to listen or select a word for its meaning.')}
           </p>
 
           {errorMessage && (
             <p className="shadowing-error" role="alert">
-              {errorMessage}
+              {t(errorMessage)}
             </p>
           )}
 
@@ -325,19 +340,22 @@ export function ShadowingPanel({
                 <strong>{dictionary.word}</strong>
                 <button
                   type="button"
+                  className="icon-button"
                   onClick={() => {
                     dictionaryRequestRef.current += 1;
                     setDictionary(null);
                   }}
-                  aria-label="Close meaning"
+                  aria-label={t('Close meaning')}
                 >
-                  ×
+                  <Icon name="close" size={18} />
                 </button>
               </div>
               <p>
                 {dictionary.status === 'loading'
-                  ? 'Looking up…'
-                  : dictionary.meaning}
+                  ? t('Looking up…')
+                  : dictionary.status === 'error'
+                    ? t(dictionary.meaning)
+                    : dictionary.meaning}
               </p>
             </aside>
           )}

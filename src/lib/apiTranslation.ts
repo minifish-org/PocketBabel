@@ -174,6 +174,7 @@ export async function translateWithOpenAICompatibleApi(
   settings: ProviderSettings,
   direction: Direction,
   text: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   const baseUrl = settings.baseUrl.trim();
   const apiKey = settings.apiKey.trim();
@@ -193,6 +194,7 @@ export async function translateWithOpenAICompatibleApi(
 
   const requestInit: RequestInit = {
     method: 'POST',
+    signal,
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',

@@ -6,6 +6,7 @@ export type ModelStatus =
   | 'checking'
   | 'not_downloaded'
   | 'downloading'
+  | 'loading'
   | 'ready'
   | 'translating'
   | 'clearing'
@@ -25,19 +26,19 @@ export interface DirectionDefinition {
 export const DIRECTION_DEFINITIONS: Record<Direction, DirectionDefinition> = {
   'en-zh': {
     id: 'en-zh',
-    label: 'English -> Chinese',
+    label: 'English → Chinese',
     sourceLabel: 'English',
     targetLabel: 'Chinese',
     model: 'Xenova/opus-mt-en-zh',
-    sampleInput: 'PocketBabel keeps translation on your device.',
+    sampleInput: 'Where is the nearest train station?',
   },
   'zh-en': {
     id: 'zh-en',
-    label: 'Chinese -> English',
+    label: 'Chinese → English',
     sourceLabel: 'Chinese',
     targetLabel: 'English',
     model: 'Xenova/opus-mt-zh-en',
-    sampleInput: '离线翻译应该在同一台设备上持续可用。',
+    sampleInput: '请问，最近的火车站在哪里？',
   },
 };
 
@@ -83,6 +84,8 @@ export function getModelStatusLabel(status: ModelStatus): string {
       return 'Not downloaded';
     case 'downloading':
       return 'Downloading model';
+    case 'loading':
+      return 'Loading model';
     case 'ready':
       return 'Ready for offline use';
     case 'translating':

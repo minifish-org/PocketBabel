@@ -1,0 +1,72 @@
+{
+  "en-zh": {
+    "revision": "046f55aec303cdee3e0318604406d4df20f1e8ea",
+    "files": [
+      {
+        "name": "config.json",
+        "bytes": 1503,
+        "sha256": "4727d1229a04f95bf6f39abf949d8080615433d99d6ebd85f81c09edd247d5fa"
+      },
+      {
+        "name": "generation_config.json",
+        "bytes": 293,
+        "sha256": "b743baabb7da4c1a2f19fe558bd6b4c0c7c3b0762fcb5ca7a48fe5a2c2219803"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "bytes": 282,
+        "sha256": "a914596e6bff113a8428d4793b586da87cd0b95697a0e72aba90cc1d95858481"
+      },
+      {
+        "name": "tokenizer.json",
+        "bytes": 6380952,
+        "sha256": "d0c7da27056e8f42adce9e76d8e792e5daa64e15f5acd2e7aabf0121877dd4c1"
+      },
+      {
+        "name": "onnx/encoder_model_int8.onnx",
+        "bytes": 52726553,
+        "sha256": "262c0319bd0d8a6570f287211bf962035788954f20697e022cd60aaf62209b9c"
+      },
+      {
+        "name": "onnx/decoder_model_merged_int8.onnx",
+        "bytes": 60013018,
+        "sha256": "84f71e0787bddb7e654dbf7235b56c429f13db4ee4c5a1f8d1cc347642a59604"
+      }
+    ]
+  },
+  "zh-en": {
+    "revision": "39d480d52a9ea3065a1f117adfe4dbc55de10e6f",
+    "files": [
+      {
+        "name": "config.json",
+        "bytes": 1389,
+        "sha256": "293d318fce41dbf04114eac45037bb88a32d7c4ee21011a75e24a8b98ca45ad1"
+      },
+      {
+        "name": "generation_config.json",
+        "bytes": 293,
+        "sha256": "8dc29fef0fe82109f94ef3c2e6ea6bded3215d357b226c34cf7b4630726766c9"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "bytes": 282,
+        "sha256": "08849acc0a539c4749d8665e9d6217735503a97871ccebeea8a762d5fba1acf7"
+      },
+      {
+        "name": "tokenizer.json",
+        "bytes": 6381339,
+        "sha256": "b306d0301cf280bfd647d7067b5ade2a97b987e6d678df110703c002433643ff"
+      },
+      {
+        "name": "onnx/encoder_model_int8.onnx",
+        "bytes": 52726552,
+        "sha256": "c285f52c59ae2dee7778050a805ce6af9d6e1579edd9d36e92cd68b58f61ca70"
+      },
+      {
+        "name": "onnx/decoder_model_merged_int8.onnx",
+        "bytes": 60013017,
+        "sha256": "cc632b896b0248fdf15a2cac2daa4c57cc99447810b58f781196dc962e21592f"
+      }
+    ]
+  }
+}

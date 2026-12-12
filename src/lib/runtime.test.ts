@@ -6,13 +6,14 @@ describe('runtime helpers', () => {
     const support = getRuntimeSupport({} as Window);
 
     expect(support.supported).toBe(false);
-    expect(support.missing).toEqual(['Web Workers', 'IndexedDB', 'Cache Storage']);
+    expect(support.missing).toEqual(['Web Workers', 'WebAssembly', 'Cache Storage', 'Web Crypto']);
   });
 
   it('reports supported runtime features', () => {
     const support = getRuntimeSupport({
       Worker: function Worker() {},
-      indexedDB: {},
+      WebAssembly: {},
+      crypto: { subtle: {} },
       caches: {},
     } as unknown as Window);
 

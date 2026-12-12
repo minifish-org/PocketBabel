@@ -1,110 +1,70 @@
 # PocketBabel
 
-PocketBabel is a frontend-only English/Chinese translation app built with [`@huggingface/transformers`](https://github.com/huggingface/transformers.js). It runs entirely in the browser, targets Cloudflare Pages, and is designed to keep working offline after model download.
+PocketBabel translates between English and Chinese in the browser. On-device translation is the default. You can download either direction separately, close the page, and translate offline in the same browser profile.
 
-![PocketBabel UI](docs/pocketbabel-ui.png)
+![PocketBabel translating English into Chinese](docs/pocketbabel-ui.png)
 
-## Demo
+[Demo](https://pocketbabel.minifish.org/) · [Project scope](AGENTS.md) · [Contributing](CONTRIBUTING.md)
 
-[pocketbabel.minifish.org](https://pocketbabel.minifish.org/)
+## Using the translator
 
-## Highlights
+1. Choose a source or target language, or use the swap button. Typing never changes the direction.
+2. Enter text or try an example. **Translate** downloads the selected model on first use. You can also use **Download** in advance.
+3. Check **Settings** for the app's offline status and the status of each direction. Wait for both the app and the direction you want before disconnecting.
+4. Reopen the same site in the same browser profile. Select the downloaded direction and translate.
 
-- English -> Chinese and Chinese -> English only
-- No backend inference service
-- Works on desktop and mobile browsers
-- PWA shell with offline reuse after model download
-- Built for a simple, self-explanatory translation workflow
+| Action | Shortcut |
+| --- | --- |
+| Translate the current text | Ctrl or ⌘ + Enter |
+| Swap languages and completed text | Alt + S |
+| Stop the current translation | Escape |
 
-## Project status
+English and Simplified Chinese interface labels follow the browser language initially. Change them in **Settings**. The moon or sun switches the theme. Editing the source clears the previous translation. Switching workspaces keeps the current drafts in the tab.
 
-PocketBabel is an early v1-focused project. The current product scope is intentionally narrow:
+## Models and storage
 
-- English -> Chinese with `Xenova/opus-mt-en-zh`
-- Chinese -> English with `Xenova/opus-mt-zh-en`
-- No accounts, sync, OCR, speech, or multi-language support
+| Direction | Model | Download |
+| --- | --- | --- |
+| English → Chinese | [Xenova/opus-mt-en-zh](https://huggingface.co/Xenova/opus-mt-en-zh) | ~119 MB |
+| Chinese → English | [Xenova/opus-mt-zh-en](https://huggingface.co/Xenova/opus-mt-zh-en) | ~119 MB |
 
-The detailed product guardrails live in [AGENTS.md](AGENTS.md).
+- [Transformers.js](https://github.com/huggingface/transformers.js) runs the INT8 models in a dedicated Web Worker. Switching models releases the previous runtime. Long passages are translated in sections with paragraph breaks preserved. Short phrases and proper names can still be mistranslated.
+- Workbox precaches the static app, translation worker and WASM runtime. Model downloads use separate, direction-specific Cache Storage entries. Every model file has a [pinned revision, size and SHA-256 digest](src/lib/models.json). A successful inference must precede the verification receipt. The app checks saved bytes again after reload and before inference.
+- **Resume** reuses complete, verified files. **Repair** replaces missing or damaged files. **Retry** can recheck a local model without network access. Use the trash button in **Settings → Offline models** to remove one direction. This leaves the app shell, other direction, API preferences and unrelated browser storage alone.
+- Use HTTPS or localhost. The app requires Web Workers, WebAssembly, Web Crypto, Cache Storage and a service worker for offline reloads. Storage eviction, private browsing, clearing site data or changing profiles can remove offline access.
 
-## Quick start
+## Optional API and shadowing
 
-```bash
-npm install
+On-device translation keeps the text in the browser. The download contacts Hugging Face for model files. No PocketBabel backend or account is required.
+
+The existing OpenAI-compatible API integration is available in **Settings**. Selecting **API** sends translation and speech requests directly to the configured endpoint. The endpoint must allow requests from the browser. API keys stay in the tab unless you opt into unencrypted browser storage. Previously saved API configurations remain accessible. On-device failures never trigger API translation.
+
+**Shadowing** uses the configured API for sentence playback and word lookup, independently of the translation engine. Opening the workspace or editing the script sends no request. On-device read-aloud uses an installed local voice when available.
+
+## Development and verification
+
+```sh
+npm ci
 npm run dev
-```
-
-Default local URL:
-
-```text
-http://localhost:5173
-```
-
-## Build and test
-
-```bash
 npm test
 npm run build
+npm run preview
 ```
 
-## How offline works
+Use the production preview for offline testing. The development server skips service worker installation.
 
-1. Open the app while online.
-2. Download a direction once, or run a successful translation for that direction.
-3. Re-open the app later on the same browser profile.
-4. Use the downloaded direction offline.
-
-Expected behavior:
-
-- Downloaded directions continue to translate offline.
-- Undownloaded directions fail with a visible error instead of pretending to work.
-
-## Deploy to Cloudflare Pages
-
-PocketBabel is a static site. It does not require Pages Functions or Workers.
-
-### Pages dashboard settings
-
-- Framework preset: `None`
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Root directory: `/`
-
-### Deploy with Wrangler
-
-Preview deploy:
-
-```bash
-npm run pages:deploy
+```sh
+npx playwright install chromium webkit
+npm run verify:offline
+BROWSER=webkit npm run verify:offline
 ```
 
-Production deploy:
+Each verification uses a fresh browser context and downloads both real models. It checks offline reload and translation, missing assets, cancellation and resume, language switching, same-size file corruption, repair, isolated deletion and an incomplete app shell. Screenshots go to `output/playwright/`. Use `CHROME_CHANNEL=chrome` to test installed Chrome or `BROWSER_PATH` to select an existing browser executable.
 
-```bash
-npm run pages:deploy:production
-```
+## Cloudflare Pages
 
-If your Pages project name is not `pocketbabel`, update the scripts in [package.json](package.json).
+Deploy `dist/` as a static site at the domain root. Use `npm run build` with the framework preset set to **None**. The service worker and manifest are generated at build time. [Cache headers](public/_headers) keep hashed assets immutable and revalidate the entry page, manifest and service worker.
 
-### Cache behavior
+The Wrangler scripts `npm run pages:deploy` and `npm run pages:deploy:production` target the `pocketbabel` project. Check the target before deploying.
 
-- Hashed files under `/assets/` are immutable
-- `index.html`, `manifest.webmanifest`, and `sw.js` are `no-cache`
-- Cache policy is defined in [public/_headers](public/_headers)
-
-## Browser/runtime notes
-
-- The first model download is relatively large
-- Browser support depends on Web Workers, IndexedDB, and Cache Storage
-- Model files are cached by browser-managed storage used by `transformers.js`, not `localStorage`
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-
-## Security
-
-See [SECURITY.md](SECURITY.md) for vulnerability reporting guidance.
-
-## License
-
-This repository is licensed under the GNU AGPL v3. See [LICENSE](LICENSE).
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting and [LICENSE](LICENSE) for the GNU AGPL v3 license.

@@ -1,157 +1,99 @@
-import { env, pipeline, type TranslationPipeline } from '@huggingface/transformers';
-import { DIRECTION_DEFINITIONS, type Direction } from '../lib/translation';
+import {
+  clearModel,
+  downloadModel,
+  InvalidModelError,
+  markVerified,
+  modelCacheName,
+  readVerifiedModel,
+} from '../lib/cache';
+import { describeFailure, type ModelEvent, type ModelJob } from '../lib/modelJobs';
+import { translateSegments } from '../lib/segments';
 
-env.allowLocalModels = false;
+// The client serializes requests and retires this worker when changing models.
+// At most one pipeline (and its WASM heap) is kept in memory per tab.
+let translate: ((input: string) => Promise<string>) | undefined;
+let controller: AbortController | undefined;
 
-const DTYPE_FALLBACKS = ['int8', 'fp32'] as const;
-type SupportedDtype = (typeof DTYPE_FALLBACKS)[number];
-type TranslationResult = Array<{ translation_text?: string }> | { translation_text?: string };
-const createTranslationPipeline = pipeline as unknown as (
-  task: 'translation',
-  model: string,
-  options: {
-    dtype: SupportedDtype;
-    progress_callback: (progress: unknown) => void;
-    session_options: {
-      graphOptimizationLevel: 'disabled';
-    };
-  },
-) => Promise<TranslationPipeline>;
-
-interface BaseMessage {
-  status: string;
-  direction: Direction;
+function report(event: ModelEvent) {
+  self.postMessage(event);
 }
 
-type IncomingMessage =
-  | { type: 'preload'; direction: Direction }
-  | { type: 'translate'; direction: Direction; text: string }
-  | { type: 'reset'; direction?: Direction };
-
-type OutgoingMessage =
-  | (BaseMessage & { status: 'status'; phase: 'downloading' | 'ready' | 'checking' })
-  | (BaseMessage & { status: 'progress'; file: string; progress: number; loaded: number; total: number })
-  | (BaseMessage & { status: 'translated'; output: string })
-  | (BaseMessage & { status: 'error'; message: string });
-
-const pipelineInstances: Partial<Record<Direction, Promise<TranslationPipeline>>> = {};
-
-function postMessageToMainThread(message: OutgoingMessage) {
-  self.postMessage(message);
-}
-
-async function getTranslator(
-  direction: Direction,
-  phase: 'downloading' | 'checking',
-): Promise<TranslationPipeline> {
-  if (!pipelineInstances[direction]) {
-    const model = DIRECTION_DEFINITIONS[direction].model;
-    postMessageToMainThread({ status: 'status', phase, direction });
-
-    pipelineInstances[direction] = createTranslatorWithFallbacks(model, direction);
+async function execute(job: ModelJob, signal: AbortSignal): Promise<ModelEvent> {
+  const { direction } = job;
+  if (job.type === 'clear') {
+    await clearModel(direction);
+    return { status: 'not_downloaded' };
+  }
+  if (job.type === 'inspect') {
+    return { status: (await readVerifiedModel(direction)) ? 'ready' : 'not_downloaded' };
   }
 
-  const translator = await pipelineInstances[direction];
-  postMessageToMainThread({ status: 'status', phase: 'ready', direction });
-  return translator;
-}
+  const install = job.type === 'download' || (job.type === 'translate' && job.install);
+  const cache = install
+    ? await downloadModel(
+        direction,
+        (progress) => report({ status: 'downloading', progress }),
+        signal,
+      )
+    : await readVerifiedModel(direction);
+  if (!cache)
+    throw new InvalidModelError('The model is no longer saved in this browser. Download it again.');
 
-async function createTranslatorWithFallbacks(
-  model: string,
-  direction: Direction,
-): Promise<TranslationPipeline> {
-  const errors: string[] = [];
-
-  for (const dtype of DTYPE_FALLBACKS) {
-    try {
-      return await createTranslationPipeline('translation', model, {
-        dtype,
-        session_options: {
-          graphOptimizationLevel: 'disabled',
-        },
-        progress_callback: (progress) => {
-          const progressPayload = progress as {
-            status?: string;
-            file?: string;
-            progress?: number;
-            loaded?: number;
-            total?: number;
-          };
-
-          if (progressPayload.status === 'progress') {
-            postMessageToMainThread({
-              status: 'progress',
-              direction,
-              file: `${String(progressPayload.file ?? 'Model file')} (${dtype})`,
-              progress: Number(progressPayload.progress ?? 0),
-              loaded: Number(progressPayload.loaded ?? 0),
-              total: Number(progressPayload.total ?? 0),
-            });
-          }
-        },
-      });
-    } catch (error) {
-      errors.push(formatLoadError(dtype, error));
-    }
+  if (!translate) {
+    report({ status: 'loading' });
+    const { loadTranslator } = await import('./inference');
+    translate = await loadTranslator(direction, cache);
+  }
+  if (install || job.type === 'verify') {
+    const probe = await translate(direction === 'en-zh' ? 'Thank you.' : '谢谢。');
+    if (!probe) throw new Error('The model returned an empty result during verification.');
+    if (install) await markVerified(cache, direction);
   }
 
-  throw new Error(
-    `Failed to load ${model}. Attempts: ${errors.join(' | ')}. Clear downloaded models and try again.`,
-  );
+  if (job.type === 'translate') {
+    const output = await translateSegments(job.text, direction, translate, (done, total) =>
+      report({ status: 'translating', detail: total > 1 ? `${done + 1} / ${total}` : undefined }),
+    );
+    return { status: 'ready', output };
+  }
+  return { status: 'ready' };
 }
 
-function formatLoadError(dtype: SupportedDtype, error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return `${dtype}: ${message}`;
-}
-
-function resetTranslator(direction?: Direction) {
-  if (direction) {
-    delete pipelineInstances[direction];
+self.addEventListener('message', async ({ data }: MessageEvent<ModelJob | { type: 'cancel' }>) => {
+  if (data.type === 'cancel') {
+    controller?.abort();
     return;
   }
-
-  for (const key of Object.keys(pipelineInstances) as Direction[]) {
-    delete pipelineInstances[key];
-  }
-}
-
-self.addEventListener('message', async (event: MessageEvent<IncomingMessage>) => {
-  const message = event.data;
-
-  if (message.type === 'reset') {
-    resetTranslator(message.direction);
-    return;
-  }
-
+  controller = new AbortController();
+  const { signal } = controller;
   try {
-    if (message.type === 'preload') {
-      await getTranslator(message.direction, 'checking');
+    const result = navigator.locks
+      ? await navigator.locks.request(
+          modelCacheName(data.direction),
+          {
+            ifAvailable: true,
+            mode: data.type === 'inspect' ? 'shared' : 'exclusive',
+          },
+          (lock) => {
+            if (!lock)
+              throw new Error('Another tab is using this model. Try again when it finishes.');
+            return execute(data, signal);
+          },
+        )
+      : await execute(data, signal);
+    report(result);
+  } catch (error) {
+    if (signal.aborted) {
+      self.postMessage({ status: 'cancelled' });
       return;
     }
-
-    const translator = await getTranslator(message.direction, 'downloading');
-    const output = (await translator(message.text)) as TranslationResult;
-    const translatedText = Array.isArray(output)
-      ? output[0]?.translation_text
-      : output.translation_text;
-
-    if (!translatedText) {
-      throw new Error('Model returned an empty translation result.');
-    }
-
-    postMessageToMainThread({
-      status: 'translated',
-      direction: message.direction,
-      output: translatedText,
-    });
-  } catch (error) {
-    resetTranslator(message.direction);
-    postMessageToMainThread({
+    const installing = data.type === 'download' || (data.type === 'translate' && data.install);
+    report({
       status: 'error',
-      direction: message.direction,
-      message:
-        error instanceof Error ? error.message : 'Unknown translation error while using the model.',
+      detail: describeFailure(error, installing),
+      recovery: error instanceof InvalidModelError ? 'repair' : installing ? 'resume' : 'verify',
     });
+  } finally {
+    controller = undefined;
   }
 });
