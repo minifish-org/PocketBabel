@@ -9,11 +9,11 @@ interface Props {
   models: Models;
   direction: Direction;
   online: boolean;
-  manage?: () => void;
+  compact?: boolean;
 }
 
-export function ModelRow({ models, direction, online, manage }: Props) {
-  const { t, zh } = useLabels();
+export function ModelRow({ models, direction, online, compact = false }: Props) {
+  const { t } = useLabels();
   const [confirm, setConfirm] = useState(false);
   const { status, detail, progress, recovery } = models.states[direction];
   const selected = models.active?.direction === direction;
@@ -22,6 +22,8 @@ export function ModelRow({ models, direction, online, manage }: Props) {
   const downloadable = status === 'not_downloaded' || failed;
   const label = t(getDirectionDefinition(direction).label);
   const isTranslation = selected && models.active?.type === 'translate';
+  const canCancel = selected && status !== 'clearing' && !(compact && isTranslation);
+  const canDownload = downloadable && models.supported && !confirm && (!compact || failed);
   const retry = failed && recovery === 'verify';
   const action = !failed
     ? 'Download'
@@ -32,34 +34,32 @@ export function ModelRow({ models, direction, online, manage }: Props) {
         : 'Repair';
 
   return (
-    <div className={`model-row ${manage ? 'model-strip' : ''} ${failed ? 'has-error' : ''}`}>
+    <div className={`model-row ${compact ? 'model-strip' : ''} ${failed ? 'has-error' : ''}`}>
       <span className={`model-icon ${ready ? 'is-ready' : ''}`}>
         <Icon name={failed ? 'alert' : selected ? 'spin' : ready ? 'shield' : 'box'} size={22} />
       </span>
       <div className="model-info">
-        <strong>
-          {label}
-          {manage && (zh ? '模型' : ' model')}
-        </strong>
+        {!compact && <strong>{label}</strong>}
         <div className="model-detail" role={failed ? 'alert' : 'status'}>
+          {compact && `${label} · `}
           {t(failed && detail ? detail : getModelStatusLabel(status))}
           {typeof progress === 'number' && ` · ${progress}%`}
           {status === 'translating' && detail && ` · ${detail}`}
           {downloadable && !online && !retry
             ? ' · ' + t('Connect to download')
-            : !failed && ` · ${modelSizeMB(direction)} MB`}
+            : !failed && (!compact || downloadable) && ` · ${modelSizeMB(direction)} MB`}
         </div>
         {typeof progress === 'number' && (
           <progress aria-label={`${t('Downloading model')} ${label}`} max={100} value={progress} />
         )}
       </div>
       <div className="model-actions">
-        {selected && status !== 'clearing' && (!manage || !isTranslation) && (
+        {canCancel && (
           <button type="button" className="secondary" onClick={models.cancel}>
             {t('Cancel')}
           </button>
         )}
-        {downloadable && models.supported && !confirm && (
+        {canDownload && (
           <button
             type="button"
             className="secondary"
@@ -71,13 +71,7 @@ export function ModelRow({ models, direction, online, manage }: Props) {
             {t(action)}
           </button>
         )}
-        {manage && (
-          <button type="button" className="text-button" onClick={manage}>
-            {t('Manage')}
-            <Icon name="right" size={15} />
-          </button>
-        )}
-        {!manage &&
+        {!compact &&
           models.supported &&
           (ready || failed) &&
           (confirm ? (

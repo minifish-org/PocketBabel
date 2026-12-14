@@ -9,7 +9,7 @@ PocketBabel translates between English and Chinese in the browser. On-device tra
 ## Using the translator
 
 1. Choose a source or target language, or use the swap button. Typing never changes the direction.
-2. Enter text or try an example. **Translate** downloads the selected model on first use. You can also use **Download** in advance.
+2. Enter text or try an example. **Translate** downloads the selected model on first use. To download in advance, open the gear and choose **On-device → Offline models**.
 3. Check **Settings** for the app's offline status and the status of each direction. Wait for both the app and the direction you want before disconnecting.
 4. Reopen the same site in the same browser profile. Select the downloaded direction and translate.
 
@@ -19,7 +19,7 @@ PocketBabel translates between English and Chinese in the browser. On-device tra
 | Swap languages and completed text | Alt + S |
 | Stop the current translation | Escape |
 
-English and Simplified Chinese interface labels follow the browser language initially. Change them in **Settings**. The moon or sun switches the theme. Editing the source clears the previous translation. Switching workspaces keeps the current drafts in the tab.
+Open **Settings** with the gear in the top right to change the interface language, theme or translation engine. Only the selected engine’s settings appear. The interface initially follows the browser language. Editing the source clears the previous translation. Switching workspaces keeps the current drafts in the tab.
 
 ## Models and storage
 
@@ -37,9 +37,11 @@ English and Simplified Chinese interface labels follow the browser language init
 
 On-device translation keeps the text in the browser. The download contacts Hugging Face for model files. No PocketBabel backend or account is required.
 
-The existing OpenAI-compatible API integration is available in **Settings**. Selecting **API** sends translation and speech requests directly to the configured endpoint. The endpoint must allow requests from the browser. API keys stay in the tab unless you opt into unencrypted browser storage. Previously saved API configurations remain accessible. On-device failures never trigger API translation.
+Select **Settings → Translation engine → API** to configure an OpenAI-compatible endpoint. In API mode the browser sends translation and speech requests directly to this endpoint. The endpoint must allow requests from the browser. API keys stay in the tab unless you opt into unencrypted browser storage. Previously saved API configurations remain accessible. On-device failures never trigger API translation.
 
-**Shadowing** uses the configured API for sentence playback and word lookup, independently of the translation engine. Opening the workspace or editing the script sends no request. On-device read-aloud uses an installed local voice when available.
+In **Shadowing**, paste an English script and choose **Start shadowing** (Ctrl or ⌘ + Enter). The editor becomes a full-width list of sentences. Choose **Edit script** to return to the draft. From the translator, **Practice** opens the English text directly in practice mode.
+
+Press play to hear a sentence. Select a word to look it up. These two actions use the configured API independently of the translation engine. Editing the script and starting practice send no request. On-device translation read-aloud uses an installed local voice when available.
 
 ## Development and verification
 

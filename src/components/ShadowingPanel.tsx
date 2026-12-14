@@ -244,14 +244,7 @@ export function ShadowingPanel({
   const isLoadingActive = activeSentence?.id === loadingSentenceId;
 
   return (
-    <section className="shadowing-card" aria-labelledby="shadowing-title">
-      <div className="shadowing-head">
-        <h2 id="shadowing-title">{t('Sentence practice')}</h2>
-        <span className="shadowing-count">
-          {sentences.length ? `${activeIndex + 1} / ${sentences.length}` : t('No English text')}
-        </span>
-      </div>
-
+    <section className="shadowing-card" aria-label={t('Sentence practice')}>
       {!sentences.length ? (
         <p className="shadowing-empty">
           {t('Enter English text, or translate Chinese into English, to start sentence practice.')}
@@ -295,7 +288,7 @@ export function ShadowingPanel({
                     size={17}
                   />
                 </button>
-                <span className="sentence-text">
+                <span className="sentence-text" lang="en">
                   {tokenizeShadowingSentence(sentence.text).map((token, tokenIndex) =>
                     token.isWord ? (
                       <button
@@ -318,15 +311,20 @@ export function ShadowingPanel({
             ))}
           </div>
 
-          <p className="shadowing-playback-hint" aria-live="polite">
-            {isLoadingActive
-              ? zh
-                ? `正在准备第 ${activeIndex + 1} 句…`
-                : `Preparing sentence ${activeIndex + 1}…`
-              : isPlaying
-                ? t('Playing · tap the current sentence again to pause')
-                : t('Press play to listen or select a word for its meaning.')}
-          </p>
+          <div className="practice-footer" aria-live="polite">
+            <span>
+              {isLoadingActive
+                ? zh
+                  ? `正在准备第 ${activeIndex + 1} 句…`
+                  : `Preparing sentence ${activeIndex + 1}…`
+                : isPlaying
+                  ? t('Playing · tap the current sentence again to pause')
+                  : t('Playback and word lookups send the selected text to your service.')}
+            </span>
+            <span className="shadowing-count">
+              {activeIndex + 1} / {sentences.length}
+            </span>
+          </div>
 
           {errorMessage && (
             <p className="shadowing-error" role="alert">

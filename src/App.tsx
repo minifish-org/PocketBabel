@@ -73,11 +73,11 @@ function Workspace({
   const [themeError, setThemeError] = useState('');
   const [shadowing, setShadowing] = useState(false);
   const [script, setScript] = useState('');
+  const [practicing, setPracticing] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [apiBusy, setApiBusy] = useState(false);
   const models = useModels();
-  const busy = apiBusy || !!models.active;
-  const configure = () => setShowSettings(true);
+  const busy = apiBusy || (settings.engine === 'device' && !!models.active);
 
   useEffect(() => {
     const sync = () => setOnline(navigator.onLine);
@@ -89,17 +89,16 @@ function Workspace({
     };
   }, []);
 
-  function changeTheme() {
-    setDark(!dark);
+  function changeTheme(nextDark: boolean) {
+    setDark(nextDark);
     try {
-      localStorage.setItem('pocketbabel.theme', dark ? 'light' : 'dark');
+      localStorage.setItem('pocketbabel.theme', nextDark ? 'dark' : 'light');
       setThemeError('');
     } catch {
       setThemeError('Could not save your theme. It will apply only to this tab.');
     }
   }
 
-  const themeLabel = t(dark ? 'Use light theme' : 'Use dark theme');
   return (
     <div className={dark ? 'app dark' : 'app'}>
       <header className="app-header">
@@ -126,29 +125,30 @@ function Workspace({
             </button>
           </nav>
           <div className="utilities">
-            <span className={online ? 'connection' : 'connection offline'} role="status">
-              {t(getConnectivityLabel(online))}
-            </span>
+            {!online && (
+              <span className="connection" role="status">
+                {t(getConnectivityLabel(online))}
+              </span>
+            )}
             <button
-              className="icon-button"
-              onClick={changeTheme}
-              title={themeLabel}
-              aria-label={themeLabel}
-            >
-              <Icon name={dark ? 'sun' : 'moon'} />
-            </button>
-            <button
-              className="icon-button"
-              onClick={configure}
-              title={t('Settings')}
+              className={shell.update ? 'icon-button has-update' : 'icon-button'}
+              onClick={() => setShowSettings(true)}
+              title={t(shell.update ? shell.label : 'Settings')}
               aria-label={t('Settings')}
+              aria-haspopup="dialog"
             >
               <Icon name="settings" size={21} />
+              {shell.update && (
+                <span className="sr-only" role="status">
+                  {t(shell.label)}
+                </span>
+              )}
             </button>
           </div>
         </div>
       </header>
       <main>
+        <h1 className="sr-only">{t(shadowing ? 'Shadowing' : 'Text translation')}</h1>
         {preferences.error && (
           <p className="error" role="alert">
             {t(preferences.error)}
@@ -164,21 +164,16 @@ function Workspace({
             {t(shell.label)}
           </p>
         )}
-        {shell.update && (
-          <button className="secondary" onClick={configure}>
-            {t(shell.label)} · {t('Settings')}
-          </button>
-        )}
         <Translator
           hidden={shadowing}
           settings={settings}
           models={models}
           online={online}
-          configure={configure}
           apiBusy={apiBusy}
           setApiBusy={setApiBusy}
           practice={(text) => {
             setScript(text);
+            setPracticing(true);
             setShadowing(true);
           }}
         />
@@ -186,17 +181,13 @@ function Workspace({
           <Shadowing
             text={script}
             edit={setScript}
+            practicing={practicing}
+            setPracticing={setPracticing}
             provider={settings.provider}
-            configure={configure}
           />
         )}
-        {shadowing && models.background && (
-          <ModelRow
-            models={models}
-            direction={models.background}
-            online={online}
-            manage={configure}
-          />
+        {settings.engine === 'device' && shadowing && models.background && (
+          <ModelRow models={models} direction={models.background} online={online} compact />
         )}
       </main>
       {showSettings && (
@@ -204,14 +195,15 @@ function Workspace({
           settings={settings}
           close={() => setShowSettings(false)}
           models={models}
-          save={(next) => {
+          dark={dark}
+          save={(next, nextDark) => {
             save(next);
+            if (nextDark !== dark) changeTheme(nextDark);
             setShowSettings(false);
           }}
           online={online}
-          shadowing={shadowing}
           shell={shell}
-          busy={busy}
+          busy={apiBusy || !!models.active}
         />
       )}
     </div>

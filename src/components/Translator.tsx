@@ -25,7 +25,6 @@ interface Props {
   apiBusy: boolean;
   setApiBusy: (busy: boolean) => void;
   practice: (text: string) => void;
-  configure: () => void;
 }
 
 function Language({
@@ -43,7 +42,6 @@ function Language({
   const property = target ? 'targetLabel' : 'sourceLabel';
   return (
     <label className="language">
-      {t(getDirectionDefinition(direction)[property])} <Icon name="down" size={17} />
       <select
         aria-label={t(target ? 'Target language' : 'Source language')}
         disabled={disabled}
@@ -58,6 +56,7 @@ function Language({
           </option>
         ))}
       </select>
+      <Icon name="down" size={17} />
     </label>
   );
 }
@@ -67,7 +66,6 @@ export function Translator({
   settings,
   models,
   online,
-  configure,
   practice,
   apiBusy,
   setApiBusy,
@@ -86,8 +84,8 @@ export function Translator({
   const local = settings.engine === 'device';
   const { sourceLabel, targetLabel, sampleInput } = getDirectionDefinition(direction);
   const { status } = models.states[direction];
-  const translating = apiBusy || models.active?.type === 'translate';
-  const busy = apiBusy || !!models.active;
+  const translating = apiBusy || (local && models.active?.type === 'translate');
+  const busy = apiBusy || (local && !!models.active);
   const practiceText = direction === 'en-zh' ? input : output;
 
   useEffect(() => {
@@ -222,7 +220,7 @@ export function Translator({
       className="text-button"
       onClick={() => {
         speech.stop();
-        practice(practiceText.trim());
+        practice(practiceText);
       }}
       disabled={busy}
     >
@@ -259,14 +257,6 @@ export function Translator({
         if (event.key === 'Escape' && translating) cancel();
       }}
     >
-      <div className="workspace-heading">
-        <h1>{t('Text translation')}</h1>
-        <button className="engine" onClick={configure} aria-label={t('Translation engine')}>
-          <Icon name={local ? 'chip' : 'cloud'} size={18} />
-          <span>{local ? t('On-device') : `API · ${settings.provider.model}`}</span>
-          <Icon name="down" size={15} />
-        </button>
-      </div>
       <section className="card translator" aria-label={t('Translation workspace')}>
         <div className="direction-bar">
           <Language direction={direction} swap={swap} disabled={busy} />
@@ -402,24 +392,9 @@ export function Translator({
           {t(speech.error)}
         </p>
       )}
-      {local ? (
-        <ModelRow models={models} direction={direction} online={online} manage={configure} />
-      ) : (
-        <div className="api-note">
-          {zh ? '原文将发送到 ' : 'Translation sends text to '}
-          {settings.provider.baseUrl}
-          <button className="text-button" onClick={configure}>
-            {t('API settings')}
-          </button>
-        </div>
-      )}
-      {models.background && (!local || models.background !== direction) && (
-        <ModelRow
-          models={models}
-          direction={models.background}
-          online={online}
-          manage={configure}
-        />
+      {local && <ModelRow models={models} direction={direction} online={online} compact />}
+      {local && models.background && models.background !== direction && (
+        <ModelRow models={models} direction={models.background} online={online} compact />
       )}
       {expanded && (
         <Dialog

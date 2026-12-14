@@ -38,8 +38,25 @@ try {
     assert.match(await direction.innerText(), pattern);
   }
   async function translate(text, expected) {
+    const installing = (await direction.innerText()).includes('Not downloaded');
     await input.fill(text);
     await input.press('Control+Enter');
+    if (installing) {
+      // A disabled native select used to show through a second copy of its label.
+      await button('Cancel').waitFor();
+      const languages = page.locator('.direction-bar select:disabled');
+      assert.equal(await languages.count(), 2);
+      assert.ok(
+        await languages.evaluateAll((fields) =>
+          fields.every(
+            (field) =>
+              getComputedStyle(field).appearance === 'none' &&
+              field.parentElement.textContent === field.textContent,
+          ),
+        ),
+        'Each language should render just one label and arrow during translation',
+      );
+    }
     await waitForStatus(/Ready for offline use|Repair|failed|Error|could not|unavailable/i);
     const value = await result.inputValue();
     assert.match(value, expected, await direction.innerText());
@@ -64,6 +81,7 @@ try {
       await caches.open('unrelated-cache');
     });
     assert.equal(external.length, 0, 'Opening the app must not fetch model assets');
+    assert.equal(await button('Download English → Chinese').count(), 0);
     await button('Settings').click();
     await page.getByText('App saved for offline use').waitFor();
     await button('Close').click();
@@ -91,9 +109,12 @@ try {
     assert.equal(external.length, 0);
     console.log('Offline reload and missing reverse direction passed.');
     await context.setOffline(false);
+    await button('Settings').click();
     await button('Download Chinese → English').click();
-    await page.getByRole('progressbar').waitFor();
-    await button('Cancel').click();
+    const offline = page.getByRole('region', { name: 'Offline models' });
+    await offline.getByRole('progressbar').waitFor();
+    await offline.getByRole('button', { name: 'Cancel' }).click();
+    await button('Close').click();
     await waitForStatus(/Download stopped/);
     await button('Resume Chinese → English').click();
     await waitForStatus(/Ready for offline use/);
