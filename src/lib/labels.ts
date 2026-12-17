@@ -31,8 +31,6 @@ const simplifiedChinese: Record<string, string> = {
   'Translation workspace': '翻译工作区',
   'Type or paste text…': '输入或粘贴要翻译的文字…',
   'Clear text': '清空原文',
-  Paste: '粘贴',
-  'Try example': '试用例句',
   Practice: '跟读',
   Copy: '复制',
   Copied: '已复制',
@@ -70,6 +68,9 @@ const simplifiedChinese: Record<string, string> = {
   'Translation, audio and word lookups send text to this endpoint.':
     '翻译、朗读和查词会将文本发送到这个接口。',
   'OpenAI Base URL': 'OpenAI 接口地址',
+  'Clear base URL': '清空接口地址',
+  'Clear model': '清空翻译模型',
+  'Clear TTS model': '清空语音模型',
   'API Key': 'API 密钥',
   'Show API key': '显示密钥',
   'Hide API key': '隐藏密钥',
@@ -134,9 +135,6 @@ const simplifiedChinese: Record<string, string> = {
     '无法保存设置，请允许网站使用浏览器存储后重试。',
   'Enter an HTTP or HTTPS base URL and both model names.':
     '请输入 HTTP 或 HTTPS 接口地址和两个模型名称。',
-  'The clipboard contains no text.': '剪贴板没有文字。',
-  'Clipboard access failed. Paste directly into the source field.':
-    '无法读取剪贴板，请直接粘贴到原文框。',
   'Could not copy. Select and copy the translation manually.': '复制失败，请选中译文后手动复制。',
   'API Key is required for API translation.': '请在设置中填写翻译 API 密钥。',
   'API Key is required for API speech.': '请在设置中填写语音 API 密钥。',

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Models } from '../hooks/useModels';
 import { modelSizeMB } from '../lib/cache';
 import { getDirectionDefinition, getModelStatusLabel, type Direction } from '../lib/translation';
+import { GlassButton, SurfaceGlass } from './Glass';
 import { Icon } from './Icon';
 
 interface Props {
@@ -34,7 +35,11 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
         : 'Repair';
 
   return (
-    <div className={`model-row ${compact ? 'model-strip' : ''} ${failed ? 'has-error' : ''}`}>
+    <div
+      className={`model-row ${compact ? 'model-strip' : ''} ${failed ? 'has-error' : ''}`}
+      data-glass-host={compact && !failed ? '' : undefined}
+    >
+      {compact && !failed && <SurfaceGlass />}
       <span className={`model-icon ${ready ? 'is-ready' : ''}`}>
         <Icon name={failed ? 'alert' : selected ? 'spin' : ready ? 'shield' : 'box'} size={22} />
       </span>
@@ -47,7 +52,7 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
           {status === 'translating' && detail && ` · ${detail}`}
           {downloadable && !online && !retry
             ? ' · ' + t('Connect to download')
-            : !failed && (!compact || downloadable) && ` · ${modelSizeMB(direction)} MB`}
+            : !failed && (!compact || downloadable) && ` · ${modelSizeMB(direction)}\u00a0MB`}
         </div>
         {typeof progress === 'number' && (
           <progress aria-label={`${t('Downloading model')} ${label}`} max={100} value={progress} />
@@ -55,12 +60,12 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
       </div>
       <div className="model-actions">
         {canCancel && (
-          <button type="button" className="secondary" onClick={models.cancel}>
+          <GlassButton type="button" className="secondary" onClick={models.cancel}>
             {t('Cancel')}
-          </button>
+          </GlassButton>
         )}
         {canDownload && (
-          <button
+          <GlassButton
             type="button"
             className="secondary"
             aria-label={`${t(action)} ${label}`}
@@ -69,14 +74,14 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
           >
             {!retry && <Icon name="download" size={17} />}
             {t(action)}
-          </button>
+          </GlassButton>
         )}
         {!compact &&
           models.supported &&
           (ready || failed) &&
           (confirm ? (
             <>
-              <button
+              <GlassButton
                 type="button"
                 className="danger secondary"
                 disabled={!!models.active}
@@ -86,13 +91,13 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
                 }}
               >
                 {t('Remove model')}
-              </button>
-              <button type="button" className="text-button" onClick={() => setConfirm(false)}>
+              </GlassButton>
+              <GlassButton type="button" className="text-button" onClick={() => setConfirm(false)}>
                 {t('Keep')}
-              </button>
+              </GlassButton>
             </>
           ) : (
-            <button
+            <GlassButton
               type="button"
               className="icon-button"
               disabled={!!models.active}
@@ -101,7 +106,7 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
               onClick={() => setConfirm(true)}
             >
               <Icon name="trash" size={18} />
-            </button>
+            </GlassButton>
           ))}
       </div>
     </div>

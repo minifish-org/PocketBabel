@@ -20,7 +20,6 @@ export interface DirectionDefinition {
   sourceLabel: string;
   targetLabel: string;
   model: string;
-  sampleInput: string;
 }
 
 export const DIRECTION_DEFINITIONS: Record<Direction, DirectionDefinition> = {
@@ -30,7 +29,6 @@ export const DIRECTION_DEFINITIONS: Record<Direction, DirectionDefinition> = {
     sourceLabel: 'English',
     targetLabel: 'Chinese',
     model: 'Xenova/opus-mt-en-zh',
-    sampleInput: 'Where is the nearest train station?',
   },
   'zh-en': {
     id: 'zh-en',
@@ -38,7 +36,6 @@ export const DIRECTION_DEFINITIONS: Record<Direction, DirectionDefinition> = {
     sourceLabel: 'Chinese',
     targetLabel: 'English',
     model: 'Xenova/opus-mt-zh-en',
-    sampleInput: '请问，最近的火车站在哪里？',
   },
 };
 

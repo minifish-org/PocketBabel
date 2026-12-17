@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './App.css';
+import { GlassButton, ModeLens } from './components/Glass';
 import { Icon } from './components/Icon';
 import { ModelRow } from './components/ModelRow';
 import { Settings } from './components/Settings';
@@ -57,7 +58,7 @@ function Workspace({
   save: (settings: Preferences) => void;
   shell: AppShell;
 }) {
-  const { t } = useLabels();
+  const { t, zh } = useLabels();
   const { settings } = preferences;
   const [online, setOnline] = useState(navigator.onLine);
   const [dark, setDark] = useState(() => {
@@ -100,26 +101,33 @@ function Workspace({
   }
 
   return (
-    <div className={dark ? 'app dark' : 'app'}>
-      <header className="app-header">
+    <div className={dark ? 'app dark' : 'app'} data-theme={dark ? 'dark' : 'light'}>
+      <div className="landscape" aria-hidden="true" />
+      <header className="app-header" data-glass-skip="">
         <div className="header-inner">
           <div className="brand">
             <img src="/favicon.svg" alt="" width="38" height="38" />
             PocketBabel
           </div>
-          <nav aria-label={t('App mode')}>
+          <nav aria-label={t('App mode')} data-glass-host="">
+            {/* Reset any in-flight lens when label widths or colors change. */}
+            <ModeLens key={`${zh}-${dark}`} shadowing={shadowing} />
             <button
+              data-glass-option=""
               aria-current={!shadowing ? 'page' : undefined}
               onClick={() => setShadowing(false)}
             >
+              {!shadowing && <span aria-hidden="true" data-glass-highlight="" />}
               <Icon name="translate" />
               {t('Translate')}
             </button>
             <button
+              data-glass-option=""
               aria-current={shadowing ? 'page' : undefined}
               onClick={() => setShadowing(true)}
               disabled={busy}
             >
+              {shadowing && <span aria-hidden="true" data-glass-highlight="" />}
               <Icon name="audio" />
               {t('Shadowing')}
             </button>
@@ -130,7 +138,7 @@ function Workspace({
                 {t(getConnectivityLabel(online))}
               </span>
             )}
-            <button
+            <GlassButton
               className={shell.update ? 'icon-button has-update' : 'icon-button'}
               onClick={() => setShowSettings(true)}
               title={t(shell.update ? shell.label : 'Settings')}
@@ -143,11 +151,11 @@ function Workspace({
                   {t(shell.label)}
                 </span>
               )}
-            </button>
+            </GlassButton>
           </div>
         </div>
       </header>
-      <main>
+      <main data-glass-skip="">
         <h1 className="sr-only">{t(shadowing ? 'Shadowing' : 'Text translation')}</h1>
         {preferences.error && (
           <p className="error" role="alert">

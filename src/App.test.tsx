@@ -9,28 +9,49 @@ describe('App settings', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.head.querySelector('#popover-test')?.remove();
+    Reflect.deleteProperty(Element.prototype, 'getAnimations');
   });
 
   beforeEach(() => {
     window.localStorage.clear();
-    HTMLDialogElement.prototype.showModal = function () {
-      this.open = true;
-    };
-    HTMLDialogElement.prototype.close = function () {
-      this.open = false;
-    };
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: vi.fn().mockReturnValue({
-        matches: false,
+    // jsdom has neither a graphics context nor a popover top layer. Exercise
+    // the kit's CSS path and expose open popovers to accessibility queries.
+    Element.prototype.getAnimations = () => [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const styles = document.createElement('style');
+    styles.id = 'popover-test';
+    styles.textContent = '[popover][data-open] { display: block; }';
+    document.head.append(styles);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
-      }),
-    });
+      })),
+    );
   });
 
   function chooseEngine(value: 'device' | 'api') {
-    fireEvent.change(screen.getByLabelText('Translation engine'), { target: { value } });
+    const group = screen.getByRole('radiogroup', { name: 'Translation engine' });
+    fireEvent.click(
+      within(group).getByRole('radio', { name: value === 'api' ? 'API' : 'On-device' }),
+    );
+  }
+
+  function chooseOption(name: string, option: string) {
+    fireEvent.click(screen.getByRole('combobox', { name }));
+    fireEvent.click(screen.getByRole('option', { name: option }));
   }
 
   it('keeps the gear as the only configuration entry and only mounts the chosen engine', () => {
@@ -40,7 +61,7 @@ describe('App settings', () => {
     expect(document.querySelectorAll('.utilities button')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByLabelText('Translation engine')).toHaveValue('device');
+    expect(dialog.getByRole('radio', { name: 'On-device' })).toBeChecked();
     expect(dialog.getByRole('region', { name: 'Offline models' })).toBeInTheDocument();
     expect(dialog.queryByLabelText('API Key')).not.toBeInTheDocument();
     expect(dialog.queryByLabelText('API settings')).not.toBeInTheDocument();
@@ -49,7 +70,7 @@ describe('App settings', () => {
     expect(dialog.queryByLabelText('Offline models')).not.toBeInTheDocument();
     expect(dialog.queryByText('App saved for offline use')).not.toBeInTheDocument();
     expect(dialog.getByLabelText('API Key')).toHaveAttribute('type', 'password');
-    fireEvent.change(dialog.getByLabelText('Model'), { target: { value: 'private-model' } });
+    fireEvent.input(dialog.getByLabelText('Model'), { target: { value: 'private-model' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Save settings' }));
     expect(
       screen.queryByText(/private-model|localhost|API settings|Web Workers/),
@@ -69,11 +90,13 @@ describe('App settings', () => {
     );
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.change(screen.getByLabelText('Model'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'new-draft' } });
+    fireEvent.input(screen.getByLabelText('Model'), { target: { value: '' } });
+    fireEvent.input(screen.getByLabelText('API Key'), { target: { value: 'new-draft' } });
     fireEvent.click(screen.getByRole('button', { name: 'Show API key' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(screen.getByRole('alert')).toHaveTextContent('both model names');
+    expect(screen.getByLabelText('Model')).toHaveFocus();
+    expect(screen.getByLabelText('Model')).toHaveAttribute('aria-invalid', 'true');
     chooseEngine('device');
     expect(screen.queryByText(/both model names/)).not.toBeInTheDocument();
     chooseEngine('api');
@@ -96,17 +119,55 @@ describe('App settings', () => {
     render(<App shell={{ label: 'App update available', update }} />);
     const gear = screen.getByRole('button', { name: 'Settings' });
     fireEvent.click(gear);
-    fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(document.querySelector('.app')).not.toHaveClass('dark');
     fireEvent.click(gear);
-    expect(screen.getByLabelText('Theme')).toHaveValue('light');
-    fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reload to update' }));
     expect(update).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(document.querySelector('.app')).toHaveClass('dark');
     expect(localStorage.getItem('pocketbabel.theme')).toBe('dark');
+  });
+
+  it('keeps API edits and the remember switch private until save, and forgets a saved key on opt-out', () => {
+    render(<App />);
+    const button = (name: string) => screen.getByRole('button', { name });
+    const remember = () => screen.getByRole('switch', { name: /Remember key/ });
+    const key = () => screen.getByLabelText('API Key');
+    fireEvent.click(button('Settings'));
+    chooseEngine('api');
+    fireEvent.input(key(), { target: { value: 'test-key' } });
+    fireEvent.click(button('Show API key'));
+    expect(key()).toHaveAttribute('type', 'text');
+    fireEvent.click(button('Hide API key'));
+    expect(key()).toHaveAttribute('type', 'password');
+    fireEvent.click(remember());
+    expect(remember()).toBeChecked();
+    fireEvent.click(button('Clear model'));
+    expect(screen.getByLabelText('Model')).toHaveValue('');
+    fireEvent.click(button('Cancel'));
+    expect(localStorage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)).toBeNull();
+
+    fireEvent.click(button('Settings'));
+    chooseEngine('api');
+    expect(key()).toHaveValue('');
+    expect(remember()).not.toBeChecked();
+    expect(screen.getByLabelText('Model')).toHaveValue('standard/chat');
+    fireEvent.input(key(), { target: { value: 'saved-key' } });
+    fireEvent.click(remember());
+    fireEvent.click(button('Save settings'));
+    expect(JSON.parse(localStorage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)!)).toMatchObject({
+      apiKey: 'saved-key',
+    });
+    fireEvent.click(button('Settings'));
+    fireEvent.click(remember());
+    fireEvent.click(button('Save settings'));
+    expect(JSON.parse(localStorage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)!)).toMatchObject({
+      apiKey: '',
+    });
   });
 
   it('shows the default TTS model next to the API model settings', () => {
@@ -115,6 +176,29 @@ describe('App settings', () => {
     chooseEngine('api');
 
     expect(screen.getByLabelText('TTS Model')).toHaveValue('local/tts');
+  });
+
+  it('keeps invalid API fields in the dialog and focuses the first correction', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    chooseEngine('api');
+    const url = screen.getByLabelText('OpenAI Base URL');
+    const tts = screen.getByLabelText('TTS Model');
+    const save = screen.getByRole('button', { name: 'Save settings' });
+    fireEvent.input(url, { target: { value: 'https://' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear TTS model' }));
+    fireEvent.click(save);
+    expect(url).toHaveFocus();
+    expect(url).toHaveAccessibleDescription(/HTTP or HTTPS/);
+    fireEvent.input(url, { target: { value: 'https://example.invalid/v1' } });
+    fireEvent.click(save);
+    expect(tts).toHaveFocus();
+    expect(tts).toHaveAttribute('aria-invalid', 'true');
+    expect(localStorage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)).toBeNull();
+    fireEvent.input(tts, { target: { value: 'test/tts' } });
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(save);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('does not show the legacy browser built-in provider mode', () => {
@@ -150,12 +234,24 @@ describe('App settings', () => {
     render(<App />);
     const field = screen.getByLabelText('English source text');
     fireEvent.change(field, { target: { value: text } });
-    expect(screen.getByLabelText('Source language')).toHaveValue('en-zh');
+    expect(screen.getByRole('combobox', { name: 'Source language' })).toHaveTextContent('English');
     fireEvent.click(screen.getByRole('button', { name: 'Swap direction' }));
     expect(screen.getByLabelText('Chinese source text')).toHaveValue(text);
-    expect(screen.getByLabelText('Target language')).toHaveDisplayValue('English');
-    fireEvent.change(screen.getByLabelText('Source language'), { target: { value: 'en-zh' } });
+    expect(screen.getByRole('combobox', { name: 'Target language' })).toHaveTextContent('English');
+    chooseOption('Source language', 'English');
     expect(screen.getByLabelText('English source text')).toHaveValue(text);
+  });
+
+  it('keeps the empty source area free of shortcuts after clearing text', () => {
+    render(<App />);
+    const field = screen.getByLabelText('English source text');
+    const shortcuts = () => screen.queryAllByRole('button', { name: /^(Paste|Try example)$/ });
+    expect(shortcuts()).toHaveLength(0);
+    fireEvent.change(field, { target: { value: 'Hello' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear text' }));
+    expect(field).toHaveValue('');
+    expect(field).toHaveFocus();
+    expect(shortcuts()).toHaveLength(0);
   });
 
   it('requires explicit API selection and never sends an on-device draft automatically', () => {
@@ -165,10 +261,12 @@ describe('App settings', () => {
       JSON.stringify({ apiKey: 'test-key' }),
     );
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Try example' }));
+    fireEvent.change(screen.getByLabelText('English source text'), {
+      target: { value: 'A private draft' },
+    });
     expect(screen.getByRole('alert')).toHaveTextContent('Web Workers');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(screen.getByLabelText('Translation engine')).toHaveValue('device');
+    expect(screen.getByRole('radio', { name: 'On-device' })).toBeChecked();
     expect(screen.queryByLabelText('API Key')).not.toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -177,7 +275,7 @@ describe('App settings', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     chooseEngine('api');
-    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'session-only' } });
+    fireEvent.input(screen.getByLabelText('API Key'), { target: { value: 'session-only' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(localStorage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)).not.toContain('session-only');
     return screen.getByLabelText('English source text');
@@ -202,7 +300,7 @@ describe('App settings', () => {
     expect(screen.getByLabelText('English translation')).toHaveValue('');
   });
 
-  it('shows a single native language label while translating and unlocks both directions on completion', async () => {
+  it('shows a single language label while translating and unlocks both directions on completion', async () => {
     let finish!: (response: Response) => void;
     vi.spyOn(globalThis, 'fetch').mockReturnValue(
       new Promise((resolve) => {
@@ -214,10 +312,11 @@ describe('App settings', () => {
     fireEvent.keyDown(source, { key: 'Enter', ctrlKey: true });
     const selects = screen.getAllByRole('combobox');
     expect(selects).toHaveLength(2);
+    expect(selects.map((select) => select.textContent)).toEqual(['English', 'Chinese']);
     for (const select of selects) {
       expect(select).toBeDisabled();
-      expect(select.parentElement?.querySelectorAll('svg')).toHaveLength(1);
-      expect(select.parentElement?.textContent).toBe(select.textContent);
+      expect(select.querySelectorAll('svg')).toHaveLength(1);
+      expect(select).toHaveAttribute('aria-expanded', 'false');
     }
     expect(screen.getByRole('button', { name: 'Swap direction' })).toBeDisabled();
     await act(async () => finish(Response.json({ choices: [{ message: { content: '你好' } }] })));
@@ -252,11 +351,12 @@ describe('App settings', () => {
     fireEvent.keyDown(source, { key: 'Enter', ctrlKey: true });
     await screen.findByDisplayValue('Hello');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.change(screen.getByLabelText('Interface language'), { target: { value: 'zh' } });
+    fireEvent.click(screen.getByRole('radio', { name: '简体中文' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(document.documentElement.lang).toBe('zh-CN');
     expect(screen.getByLabelText('中文原文')).toHaveValue('你好');
     expect(screen.getByLabelText('英语译文')).toHaveValue('Hello');
+    expect(screen.getByRole('combobox', { name: '原文语言' })).toHaveTextContent('中文');
     expect(JSON.parse(localStorage.getItem(PROVIDER_SETTINGS_STORAGE_KEY)!)).toMatchObject({
       engine: 'api',
       locale: 'zh',
@@ -303,8 +403,8 @@ describe('App settings', () => {
     expect(screen.queryByLabelText('English shadowing text')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Shadowing sentences').children).toHaveLength(2);
     expect(screen.queryByText('API settings')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '0.75' } });
-    fireEvent.click(screen.getByLabelText('Loop sentence'));
+    chooseOption('Speed', '0.75×');
+    fireEvent.click(screen.getByRole('switch', { name: 'Loop sentence' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit script' }));
     const editor = screen.getByLabelText('English shadowing text');
     expect(editor).toHaveValue(draft);
@@ -312,8 +412,8 @@ describe('App settings', () => {
     fireEvent.change(editor, { target: { value: draft + ' Another line.' } });
     fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
     expect(screen.getByLabelText('Shadowing sentences').children).toHaveLength(3);
-    expect(screen.getByLabelText('Speed')).toHaveValue('0.75');
-    expect(screen.getByLabelText('Loop sentence')).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveTextContent('0.75×');
+    expect(screen.getByRole('switch', { name: 'Loop sentence' })).toBeChecked();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -323,7 +423,8 @@ describe('App settings', () => {
     fireEvent.change(screen.getByLabelText('English source text'), { target: { value: text } });
     fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
     expect(screen.queryByLabelText('English shadowing text')).not.toBeInTheDocument();
-    expect(screen.getByRole('option', { name: '0.5×' })).toBeInTheDocument();
+    chooseOption('Speed', '0.5×');
+    expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveTextContent('0.5×');
     expect(screen.getByLabelText('Shadowing sentences').children).toHaveLength(2);
     const nav = within(screen.getByRole('navigation'));
     fireEvent.click(nav.getByRole('button', { name: 'Translate' }));
@@ -339,7 +440,7 @@ describe('App settings', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(Response.json({ choices: [{ message: { content: english } }] }));
     const source = openApi();
-    fireEvent.change(screen.getByLabelText('Target language'), { target: { value: 'zh-en' } });
+    chooseOption('Target language', 'English');
     fireEvent.change(source, { target: { value: '雨停了。我们出门了。' } });
     fireEvent.keyDown(source, { key: 'Enter', ctrlKey: true });
     fireEvent.click(await screen.findByRole('button', { name: 'Practice' }));

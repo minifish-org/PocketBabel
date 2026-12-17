@@ -1,6 +1,9 @@
 const paths = {
   translate:
     'M3 5h12M9 2v3M12 5c-1 6-5 10-9 12M5.5 9c1.3 2.5 3.5 4.7 6 6M12 21l4.5-11L21 21M14 17h5',
+  sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
+  moon: 'M20.7 14.1A9 9 0 0 1 9.9 3.3 9 9 0 1 0 20.7 14.1Z',
+  cloud: 'M7 18h11a4 4 0 1 0-1-7.9A6.5 6.5 0 0 0 4.3 10 4.2 4.2 0 0 0 7 18Z',
   audio: 'M2 10v4m4-7v10m4-14v18m4-14v10m4-12v14m4-9v4',
   settings:
     'm10 3 .5-1h3l1 2.6 2 .9L19 4.4l2.2 2.2L20 9l.9 2 2.1.7v3l-2.6 1-1 2 1 2-2.2 2.2-2.4-1.2-2 .8-.7 1.5h-3l-1-2.5-2-.9L5 20.8l-2.2-2.2L4 16l-.9-2L1 13.3v-3l2.6-1 1-2-1-2L5.8 3l2.4 1.2 1.8-.8ZM16 12.5a4 4 0 1 0-8 0 4 4 0 0 0 8 0',
@@ -9,11 +12,7 @@ const paths = {
   down: 'm6 9 6 6 6-6',
   swap: 'M3 7h17m-4-4 4 4-4 4m5 6H4m4 4-4-4 4-4',
   arrow: 'M4 12h16m-6-6 6 6-6 6',
-  paste:
-    'M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3m-5-3h4a1 1 0 0 1 1 1v3H9V3a1 1 0 0 1 1-1Zm-2 10h8m-8 4h5',
   copy: 'M10 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM16 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h.5',
-  example:
-    'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 8h.2M12 12h.2M16 16h.2M8 16h.2M16 8h.2',
   close: 'm6 6 12 12M6 18 18 6',
   listen: 'M11 4 6 9H3v6h3l5 5zm4 5a4.5 4.5 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12',
   stop: 'M5 5h14v14H5z',
@@ -43,7 +42,7 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       fill="none"
       className={name === 'spin' ? 'spin' : undefined}
       stroke="currentColor"
-      strokeWidth={name === 'example' ? 2.2 : 1.8}
+      strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

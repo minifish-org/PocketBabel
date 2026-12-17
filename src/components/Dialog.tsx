@@ -1,5 +1,11 @@
+import type { ReactNode } from 'react';
 import { useLabels } from '../lib/labels';
-import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  GlassDialog,
+  GlassDialogContent,
+  GlassDialogTitle,
+} from '../vendor/liquid-glass/glass-dialog';
+import { GlassButton } from './Glass';
 import { Icon } from './Icon';
 
 export function Dialog({
@@ -12,31 +18,22 @@ export function Dialog({
   children: ReactNode;
 }) {
   const { t } = useLabels();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-
   return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={close}
-      onClick={(event) => {
-        if (event.target === ref.current) close();
+    <GlassDialog
+      defaultOpen
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
     >
-      <div className="dialog-body">
+      <GlassDialogContent data-glass-scope="" className="dialog-pane" tint={0.76} blur={16}>
         <div className="dialog-top">
-          <h2>{title}</h2>
-          <button type="button" className="icon-button" onClick={close} aria-label={t('Close')}>
+          <GlassDialogTitle>{title}</GlassDialogTitle>
+          <GlassButton className="icon-button" aria-label={t('Close')} onClick={close}>
             <Icon name="close" />
-          </button>
+          </GlassButton>
         </div>
         {children}
-      </div>
-    </dialog>
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }

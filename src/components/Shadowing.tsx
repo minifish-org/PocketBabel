@@ -4,6 +4,9 @@ import { translateWithOpenAICompatibleApi } from '../lib/apiTranslation';
 import { useLabels } from '../lib/labels';
 import type { ProviderSettings } from '../lib/providerSettings';
 import { SHADOWING_PLAYBACK_RATES } from '../lib/shadowing';
+import { GlassSelect } from '../vendor/liquid-glass/glass-select';
+import { Switch } from '../vendor/liquid-glass/controls/Switch';
+import { GlassButton, WorkspaceCard } from './Glass';
 import { Icon } from './Icon';
 import { ShadowingPanel } from './ShadowingPanel';
 
@@ -23,7 +26,7 @@ export function Shadowing({ text, edit, practicing, setPracticing, provider }: P
 
   if (!practicing) {
     return (
-      <section className="script-editor card" aria-label={t('English script')}>
+      <WorkspaceCard role="region" className="script-editor card" aria-label={t('English script')}>
         <textarea
           rows={9}
           lang="en"
@@ -45,52 +48,49 @@ export function Shadowing({ text, edit, practicing, setPracticing, provider }: P
             {Array.from(text).length.toLocaleString()}
             {zh ? ' 字' : ' chars'}
           </span>
-          <button className="primary" disabled={!canStart} onClick={() => setPracticing(true)}>
+          <GlassButton
+            material="tinted"
+            className="primary"
+            disabled={!canStart}
+            onClick={() => setPracticing(true)}
+          >
             {t('Start shadowing')}
             <Icon name="arrow" size={19} />
-          </button>
+          </GlassButton>
         </div>
-      </section>
+      </WorkspaceCard>
     );
   }
 
   return (
-    <div className="practice card">
+    <WorkspaceCard className="practice card">
       <div className="practice-toolbar">
-        <button className="text-button" onClick={() => setPracticing(false)}>
+        <GlassButton className="text-button" onClick={() => setPracticing(false)}>
           <Icon name="edit" size={17} />
-          {t('Edit script')}
-        </button>
+          <span className="edit-label">{t('Edit script')}</span>
+        </GlassButton>
         <div className="playback-controls">
-          <label>
-            <span className="speed-label">{t('Speed')}</span>
-            <select
-              aria-label={t('Speed')}
-              value={rate}
-              onChange={(event) => setRate(Number(event.target.value))}
-            >
-              {SHADOWING_PLAYBACK_RATES.map((value) => (
-                <option key={value} value={value}>
-                  {value}×
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              aria-label={t('Loop sentence')}
-              checked={loop}
-              onChange={(event) => setLoop(event.target.checked)}
-            />
-            {zh ? (
-              t('Loop sentence')
-            ) : (
-              <span>
-                Loop<span className="loop-detail"> sentence</span>
-              </span>
-            )}
-          </label>
+          <GlassSelect
+            className="speed"
+            label={<span className="speed-label">{t('Speed')}</span>}
+            value={String(rate)}
+            onValueChange={(value) => {
+              if (value) setRate(Number(value));
+            }}
+            tempo="quick"
+            options={SHADOWING_PLAYBACK_RATES.map((value) => ({
+              value: String(value),
+              label: `${value}×`,
+            }))}
+          />
+          <Switch
+            checked={loop}
+            onChange={setLoop}
+            size="sm"
+            color="#235ae9"
+            label={t('Loop sentence')}
+            labelSide="left"
+          />
         </div>
       </div>
       <ShadowingPanel
@@ -101,6 +101,6 @@ export function Shadowing({ text, edit, practicing, setPracticing, provider }: P
         lookupWord={(word) => translateWithOpenAICompatibleApi(provider, 'en-zh', word)}
         resetKey={JSON.stringify(provider)}
       />
-    </div>
+    </WorkspaceCard>
   );
 }

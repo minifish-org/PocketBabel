@@ -42,19 +42,21 @@ try {
     await input.fill(text);
     await input.press('Control+Enter');
     if (installing) {
-      // A disabled native select used to show through a second copy of its label.
+      // Both selectors must lock, each showing exactly one label and one arrow.
       await button('Cancel').waitFor();
-      const languages = page.locator('.direction-bar select:disabled');
-      assert.equal(await languages.count(), 2);
-      assert.ok(
+      const languages = page.getByRole('combobox');
+      assert.deepEqual(
         await languages.evaluateAll((fields) =>
-          fields.every(
-            (field) =>
-              getComputedStyle(field).appearance === 'none' &&
-              field.parentElement.textContent === field.textContent,
-          ),
+          fields.map((field) => [
+            field.textContent,
+            field.matches(':disabled'),
+            field.querySelectorAll('svg').length,
+          ]),
         ),
-        'Each language should render just one label and arrow during translation',
+        [
+          ['English', true, 1],
+          ['Chinese', true, 1],
+        ],
       );
     }
     await waitForStatus(/Ready for offline use|Repair|failed|Error|could not|unavailable/i);
@@ -63,6 +65,10 @@ try {
     console.log(`${text} → ${value}`);
   }
   async function capture(name) {
+    // ResizeObserver and the renderer each need a frame after a pane changes size.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     await page.screenshot({
       path: `${destination}/${name}.png`,
       fullPage: true,
@@ -84,6 +90,7 @@ try {
     assert.equal(await button('Download English → Chinese').count(), 0);
     await button('Settings').click();
     await page.getByText('App saved for offline use').waitFor();
+    await capture('settings');
     await button('Close').click();
     await capture('start');
     await translate('Where is the nearest train station?', /\p{Script=Han}/u);
@@ -127,13 +134,26 @@ try {
     await waitForStatus(/Ready for offline use/);
     await translate('我喜欢学习新的语言。', /language/i);
     await capture('offline-zh-en');
-    await button('Settings').click();
-    await page.getByLabel('Interface language').selectOption('zh');
+    // The UI kit and its settings controls must work in a fresh offline document.
+    const gear = button('Settings');
+    await gear.press('Enter');
+    await page.getByRole('radio', { name: 'API', exact: true }).click();
+    const remember = page.getByRole('switch', { name: /Remember key/ });
+    await remember.press('Space');
+    assert.equal(await remember.getAttribute('aria-checked'), 'true');
+    await button('Clear model').click();
+    assert.equal(await page.getByLabel('Model', { exact: true }).inputValue(), '');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await gear.click();
+    assert.equal(await page.getByRole('radio', { name: 'On-device' }).isChecked(), true);
+    await page.getByRole('radio', { name: '简体中文' }).click();
     await button('Save settings').click();
     assert.match(await result.inputValue(), /language/i);
     await capture('offline-localized');
     await button('设置').click();
-    await page.getByLabel('界面语言').selectOption('en');
+    await capture('offline-settings');
+    await page.getByRole('radio', { name: 'English' }).click();
     await button('保存设置').click();
     assert.equal(external.length, 0, 'Offline use must not contact model or API servers');
     console.log('Both directions passed after offline reload.');
@@ -155,9 +175,10 @@ try {
     await waitForStatus(/Ready for offline use/);
     await button('Settings').click();
     await button('Remove English → Chinese').click();
+    await capture('remove-confirmation');
     await button('Remove model').click();
     await page
-      .locator('dialog')
+      .getByRole('dialog')
       .getByText(/Not downloaded/)
       .waitFor();
     await button('Close').click();
@@ -187,6 +208,8 @@ try {
     console.error(await page.locator('body').innerText(), errors);
     await page.screenshot({ path: `${destination}/failure.png`, fullPage: true });
     throw error;
+  } finally {
+    await context.close();
   }
 } finally {
   await browser?.close();

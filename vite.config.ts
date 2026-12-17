@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
@@ -9,6 +10,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    tailwindcss(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -47,6 +49,18 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // Keep the UI kit cacheable across changes to PocketBabel itself.
+        manualChunks(id) {
+          if (id.includes('/vendor/liquid-glass/') || id.includes('/node_modules/@ui-sdk/')) {
+            return 'liquid-glass';
+          }
+        },
+      },
+    },
+  },
   worker: {
     format: 'es',
   },

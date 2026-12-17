@@ -9,7 +9,7 @@ PocketBabel translates between English and Chinese in the browser. On-device tra
 ## Using the translator
 
 1. Choose a source or target language, or use the swap button. Typing never changes the direction.
-2. Enter text or try an example. **Translate** downloads the selected model on first use. To download in advance, open the gear and choose **On-device → Offline models**.
+2. Type or paste text into the source field. **Translate** downloads the selected model on first use. To download in advance, open the gear and choose **On-device → Offline models**.
 3. Check **Settings** for the app's offline status and the status of each direction. Wait for both the app and the direction you want before disconnecting.
 4. Reopen the same site in the same browser profile. Select the downloaded direction and translate.
 

@@ -1,5 +1,7 @@
 import { useLabels } from '../lib/labels';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { GlassLayer } from '../vendor/liquid-glass/glass-layer';
+import { GlassButton, SurfaceGlass } from './Glass';
 import { Icon } from './Icon';
 import {
   splitIntoShadowingSentences,
@@ -251,7 +253,11 @@ export function ShadowingPanel({
         </p>
       ) : (
         <>
-          <div className="shadowing-sentences" aria-label={t('Shadowing sentences')}>
+          <div
+            className="shadowing-sentences"
+            data-glass-scope=""
+            aria-label={t('Shadowing sentences')}
+          >
             {sentences.map((sentence, sentenceIndex) => (
               <div
                 key={sentence.id}
@@ -266,6 +272,7 @@ export function ShadowingPanel({
                 <button
                   type="button"
                   className="sentence-number"
+                  data-glass-host=""
                   aria-label={
                     zh
                       ? `${isPlaying && activeIndex === sentenceIndex ? '暂停' : '播放'}第 ${sentenceIndex + 1} 句`
@@ -277,6 +284,8 @@ export function ShadowingPanel({
                     void toggleSentencePlayback(sentenceIndex);
                   }}
                 >
+                  {/* A long script needs only one live playback lens. */}
+                  {activeIndex === sentenceIndex && <GlassLayer material="tinted" />}
                   <Icon
                     name={
                       loadingSentenceId === sentence.id
@@ -333,10 +342,11 @@ export function ShadowingPanel({
           )}
 
           {dictionary && (
-            <aside className="dictionary-popover" aria-live="polite">
+            <aside className="dictionary-popover" data-glass-host="" aria-live="polite">
+              <SurfaceGlass />
               <div className="dictionary-head">
                 <strong>{dictionary.word}</strong>
-                <button
+                <GlassButton
                   type="button"
                   className="icon-button"
                   onClick={() => {
@@ -346,7 +356,7 @@ export function ShadowingPanel({
                   aria-label={t('Close meaning')}
                 >
                   <Icon name="close" size={18} />
-                </button>
+                </GlassButton>
               </div>
               <p>
                 {dictionary.status === 'loading'

@@ -14,6 +14,8 @@ import {
   type Direction,
 } from '../lib/translation';
 import { Dialog } from './Dialog';
+import { GlassSelect } from '../vendor/liquid-glass/glass-select';
+import { GlassButton, WorkspaceCard } from './Glass';
 import { Icon } from './Icon';
 import { ModelRow } from './ModelRow';
 
@@ -41,23 +43,20 @@ function Language({
   const { t } = useLabels();
   const property = target ? 'targetLabel' : 'sourceLabel';
   return (
-    <label className="language">
-      <select
-        aria-label={t(target ? 'Target language' : 'Source language')}
-        disabled={disabled}
-        value={direction}
-        onChange={(event) => {
-          if (event.target.value !== direction) swap();
-        }}
-      >
-        {DIRECTIONS.map((option) => (
-          <option key={option} value={option}>
-            {t(getDirectionDefinition(option)[property])}
-          </option>
-        ))}
-      </select>
-      <Icon name="down" size={17} />
-    </label>
+    <GlassSelect
+      className="language"
+      label={<span className="sr-only">{t(target ? 'Target language' : 'Source language')}</span>}
+      value={direction}
+      disabled={disabled}
+      tempo="quick"
+      options={DIRECTIONS.map((option) => ({
+        value: option,
+        label: t(getDirectionDefinition(option)[property]),
+      }))}
+      onValueChange={(next) => {
+        if (next && next !== direction) swap();
+      }}
+    />
   );
 }
 
@@ -82,7 +81,7 @@ export function Translator({
   const revision = useRef(0);
   const speech = useSpeech(settings, direction, output);
   const local = settings.engine === 'device';
-  const { sourceLabel, targetLabel, sampleInput } = getDirectionDefinition(direction);
+  const { sourceLabel, targetLabel } = getDirectionDefinition(direction);
   const { status } = models.states[direction];
   const translating = apiBusy || (local && models.active?.type === 'translate');
   const busy = apiBusy || (local && !!models.active);
@@ -190,19 +189,6 @@ export function Translator({
     }
   }
 
-  async function paste() {
-    const before = revision.current;
-    try {
-      const value = await navigator.clipboard.readText();
-      if (before !== revision.current) return;
-      if (!value) return setError('The clipboard contains no text.');
-      edit(value);
-      source.current?.focus();
-    } catch {
-      setError('Clipboard access failed. Paste directly into the source field.');
-    }
-  }
-
   async function copy() {
     const before = revision.current;
     try {
@@ -216,7 +202,7 @@ export function Translator({
   }
 
   const practiceAction = practiceText.trim() && (
-    <button
+    <GlassButton
       className="text-button"
       onClick={() => {
         speech.stop();
@@ -226,10 +212,10 @@ export function Translator({
     >
       <Icon name="audio" size={17} />
       {t('Practice')}
-    </button>
+    </GlassButton>
   );
   const copyAction = (
-    <button
+    <GlassButton
       className="tool-button"
       onClick={copy}
       disabled={!output}
@@ -238,7 +224,7 @@ export function Translator({
     >
       <Icon name={copied ? 'check' : 'copy'} size={19} />
       {t(copied ? 'Copied' : 'Copy')}
-    </button>
+    </GlassButton>
   );
 
   return (
@@ -257,10 +243,14 @@ export function Translator({
         if (event.key === 'Escape' && translating) cancel();
       }}
     >
-      <section className="card translator" aria-label={t('Translation workspace')}>
+      <WorkspaceCard
+        role="region"
+        className="card translator"
+        aria-label={t('Translation workspace')}
+      >
         <div className="direction-bar">
           <Language direction={direction} swap={swap} disabled={busy} />
-          <button
+          <GlassButton
             className="swap"
             title={t('Swap direction') + ' (Alt+S)'}
             aria-label={t('Swap direction')}
@@ -268,7 +258,7 @@ export function Translator({
             onClick={swap}
           >
             <Icon name="swap" size={22} />
-          </button>
+          </GlassButton>
           <Language direction={direction} swap={swap} disabled={busy} target />
         </div>
         <div className="editors">
@@ -285,8 +275,8 @@ export function Translator({
                 edit(event.target.value);
               }}
             />
-            {input ? (
-              <button
+            {input && (
+              <GlassButton
                 className="icon-button clear"
                 aria-label={t('Clear text')}
                 onClick={() => {
@@ -296,24 +286,7 @@ export function Translator({
                 }}
               >
                 <Icon name="close" />
-              </button>
-            ) : (
-              <div className="quick-actions">
-                <button className="quick" onClick={paste}>
-                  <Icon name="paste" size={16} />
-                  {t('Paste')}
-                </button>
-                <button
-                  className="quick"
-                  onClick={() => {
-                    edit(sampleInput);
-                    source.current?.focus();
-                  }}
-                >
-                  <Icon name="example" size={16} />
-                  {t('Try example')}
-                </button>
-              </div>
+              </GlassButton>
             )}
             <div className="editor-bottom">
               <span className="char-count">
@@ -322,20 +295,21 @@ export function Translator({
               </span>
               {direction === 'en-zh' && practiceAction}
               {translating ? (
-                <button className="primary" onClick={cancel}>
+                <GlassButton material="tinted" className="primary" onClick={cancel}>
                   <Icon name="spin" size={18} />
                   {t('Cancel')}
-                </button>
+                </GlassButton>
               ) : (
-                <button
+                <GlassButton
+                  material="tinted"
                   className="primary translate-action"
                   title={t('Translate') + ' (Ctrl/⌘ + Enter)'}
                   disabled={busy || (local && (status === 'checking' || status === 'error'))}
-                  onClick={translate}
+                  onClick={() => void translate()}
                 >
                   {t('Translate')}
                   <Icon name="arrow" size={19} />
-                </button>
+                </GlassButton>
               )}
             </div>
           </div>
@@ -358,18 +332,18 @@ export function Translator({
               {output && t('Translation complete')}
             </span>
             <div className="editor-bottom">
-              <button
+              <GlassButton
                 className="icon-button"
                 aria-label={t(speech.playing ? 'Stop' : 'Speak')}
                 title={t('Read aloud')}
                 disabled={!output}
-                onClick={speech.toggle}
+                onClick={() => void speech.toggle()}
               >
                 <Icon name={speech.playing ? 'stop' : 'listen'} />
-              </button>
+              </GlassButton>
               {copyAction}
               {direction === 'zh-en' && practiceAction}
-              <button
+              <GlassButton
                 className="icon-button expand"
                 onClick={() => setExpanded(true)}
                 aria-label={t('Expand translation')}
@@ -377,11 +351,11 @@ export function Translator({
                 disabled={!output}
               >
                 <Icon name="expand" />
-              </button>
+              </GlassButton>
             </div>
           </div>
         </div>
-      </section>
+      </WorkspaceCard>
       {error && (
         <p className="error" role="alert">
           {t(error)}

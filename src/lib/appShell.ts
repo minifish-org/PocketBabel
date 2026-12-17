@@ -18,6 +18,7 @@ async function hasAppFiles(scope: string) {
     /\/index\.html$/,
     /\/index-[^/]+\.js$/,
     /\/index-[^/]+\.css$/,
+    /\/liquid-glass-[^/]+\.js$/,
     /\/translator\.worker-[^/]+\.js$/,
     /\/inference-[^/]+\.js$/,
     /\/ort-wasm-[^/]+\.wasm$/,
