@@ -3,7 +3,9 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { TranslationField } from './components/TranslationField';
 import { PROVIDER_SETTINGS_STORAGE_KEY } from './lib/providerSettings';
+import * as wave from './lib/translationWave';
 
 describe('App settings', () => {
   afterEach(() => {
@@ -293,7 +295,9 @@ describe('App settings', () => {
     fireEvent.change(source, { target: { value: 'Hello' } });
     fireEvent.keyDown(source, { key: 'Enter', metaKey: true });
     expect(await screen.findByDisplayValue('你好')).toBeInTheDocument();
+    expect(screen.getByText('Translation complete')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Swap direction' }));
+    expect(screen.queryByText('Translation complete')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Chinese source text')).toHaveValue('你好');
     expect(screen.getByLabelText('English translation')).toHaveValue('Hello');
     fireEvent.change(source, { target: { value: '再见' } });
@@ -308,8 +312,13 @@ describe('App settings', () => {
       }),
     );
     const source = openApi();
+    const output = screen.getByLabelText('Chinese translation');
+    const animate = vi.fn();
+    Object.defineProperty(output, 'animate', { value: animate });
     fireEvent.change(source, { target: { value: 'Hello' } });
     fireEvent.keyDown(source, { key: 'Enter', ctrlKey: true });
+    expect(output).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('Translating')).toHaveAttribute('role', 'status');
     const selects = screen.getAllByRole('combobox');
     expect(selects).toHaveLength(2);
     expect(selects.map((select) => select.textContent)).toEqual(['English', 'Chinese']);
@@ -320,11 +329,64 @@ describe('App settings', () => {
     }
     expect(screen.getByRole('button', { name: 'Swap direction' })).toBeDisabled();
     await act(async () => finish(Response.json({ choices: [{ message: { content: '你好' } }] })));
-    expect(screen.getByDisplayValue('你好')).toBeInTheDocument();
+    expect(output).toHaveValue('你好');
+    expect(output).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByText('Translation complete')).toHaveAttribute('role', 'status');
+    expect(animate).not.toHaveBeenCalled(); // This profile prefers reduced motion.
     for (const select of selects) expect(select).toBeEnabled();
   });
 
+  it('reveals each successful result once even for repeated text, and cancels on swap', async () => {
+    const stop = vi.fn();
+    const sweep = vi.spyOn(wave, 'playTranslationWave').mockReturnValue(stop);
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json({ choices: [{ message: { content: '你好' } }] }),
+    );
+    const source = openApi();
+    const output = screen.getByLabelText('Chinese translation');
+    const cancel = vi.fn();
+    const animate = vi.fn(() => ({ cancel }));
+    Object.defineProperty(output, 'animate', { value: animate });
+    fireEvent.change(source, { target: { value: 'Hello' } });
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      fireEvent.keyDown(source, { key: 'Enter', ctrlKey: true });
+      expect(await screen.findByDisplayValue('你好')).toBe(output);
+      expect(screen.getByRole('button', { name: 'Copy' })).toBeEnabled();
+      expect(animate).toHaveBeenCalledTimes(attempt);
+      expect(sweep).toHaveBeenCalledTimes(attempt);
+      expect(sweep).toHaveBeenLastCalledWith(document.querySelector('.translate-action'));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Swap direction' }));
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(sweep).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(output).toHaveValue('Hello');
+  });
+
+  it('shows model progress in the output field without announcing unfinished text as complete', () => {
+    const field = { label: 'Chinese translation', lang: 'zh' };
+    const { rerender } = render(
+      <TranslationField {...field} pending={{ status: 'downloading', progress: 42 }} />,
+    );
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(/Downloading model.*42%/);
+    rerender(<TranslationField {...field} pending={{ status: 'loading' }} />);
+    expect(status).toHaveTextContent(/^Loading model$/);
+    rerender(<TranslationField {...field} pending={{ status: 'translating', detail: '2 / 3' }} />);
+    expect(status).toHaveTextContent(/Translating.*2 \/ 3/);
+    rerender(<TranslationField {...field} />);
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.getByLabelText(field.label)).toHaveAttribute('aria-busy', 'false');
+  });
+
   it('aborts a stale request even if its response arrives after the user edits', async () => {
+    const sweep = vi.spyOn(wave, 'playTranslationWave');
     let finish!: (response: Response) => void;
     const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(
       new Promise((resolve) => {
@@ -338,7 +400,9 @@ describe('App settings', () => {
     expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
     await act(async () => finish(Response.json({ choices: [{ message: { content: '你好' } }] })));
     expect(screen.getByLabelText('Chinese translation')).toHaveValue('');
+    expect(screen.queryByText('Translation complete')).not.toBeInTheDocument();
     expect(source).toHaveValue('Another sentence');
+    expect(sweep).not.toHaveBeenCalled();
   });
 
   it('persists an interface language without changing text, direction or engine', async () => {

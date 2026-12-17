@@ -22,8 +22,9 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
   const failed = status === 'error';
   const downloadable = status === 'not_downloaded' || failed;
   const label = t(getDirectionDefinition(direction).label);
-  const isTranslation = selected && models.active?.type === 'translate';
-  const canCancel = selected && status !== 'clearing' && !(compact && isTranslation);
+  // The translation field already shows progress and the editor has its own cancel button.
+  const inEditor = compact && selected && models.active?.type === 'translate' && !failed;
+  const canCancel = selected && status !== 'clearing' && !inEditor;
   const canDownload = downloadable && models.supported && !confirm && (!compact || failed);
   const retry = failed && recovery === 'verify';
   const action = !failed
@@ -41,15 +42,20 @@ export function ModelRow({ models, direction, online, compact = false }: Props) 
     >
       {compact && !failed && <SurfaceGlass />}
       <span className={`model-icon ${ready ? 'is-ready' : ''}`}>
-        <Icon name={failed ? 'alert' : selected ? 'spin' : ready ? 'shield' : 'box'} size={22} />
+        <Icon
+          name={
+            failed ? 'alert' : inEditor ? 'device' : selected ? 'spin' : ready ? 'shield' : 'box'
+          }
+          size={22}
+        />
       </span>
       <div className="model-info">
         {!compact && <strong>{label}</strong>}
-        <div className="model-detail" role={failed ? 'alert' : 'status'}>
+        <div className="model-detail" role={inEditor ? undefined : failed ? 'alert' : 'status'}>
           {compact && `${label} · `}
-          {t(failed && detail ? detail : getModelStatusLabel(status))}
-          {typeof progress === 'number' && ` · ${progress}%`}
-          {status === 'translating' && detail && ` · ${detail}`}
+          {inEditor ? t('On-device') : t(failed && detail ? detail : getModelStatusLabel(status))}
+          {!inEditor && typeof progress === 'number' && ` · ${progress}%`}
+          {!inEditor && status === 'translating' && detail && ` · ${detail}`}
           {downloadable && !online && !retry
             ? ' · ' + t('Connect to download')
             : !failed && (!compact || downloadable) && ` · ${modelSizeMB(direction)}\u00a0MB`}

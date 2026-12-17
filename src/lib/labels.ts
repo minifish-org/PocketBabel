@@ -39,8 +39,6 @@ const simplifiedChinese: Record<string, string> = {
   Stop: '停止',
   Speak: '朗读',
   'Expand translation': '展开译文',
-  'Downloading model…': '正在下载模型…',
-  'Translating…': '正在翻译…',
   Translation: '译文',
   'Translation complete': '翻译完成',
   Close: '关闭',

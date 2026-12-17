@@ -5,6 +5,7 @@ import { useSpeech } from '../hooks/useSpeech';
 import { translateWithOpenAICompatibleApi } from '../lib/apiTranslation';
 import type { Preferences } from '../lib/providerSettings';
 import { getOfflineActionError, OFFLINE_DOWNLOAD_ERROR } from '../lib/runtime';
+import { playTranslationWave } from '../lib/translationWave';
 import {
   DEFAULT_DIRECTION,
   DIRECTIONS,
@@ -18,6 +19,7 @@ import { GlassSelect } from '../vendor/liquid-glass/glass-select';
 import { GlassButton, WorkspaceCard } from './Glass';
 import { Icon } from './Icon';
 import { ModelRow } from './ModelRow';
+import { TranslationField, type TranslationResult } from './TranslationField';
 
 interface Props {
   hidden: boolean;
@@ -72,20 +74,35 @@ export function Translator({
   const { t, zh } = useLabels();
   const [direction, setDirection] = useState<Direction>(DEFAULT_DIRECTION);
   const [input, setInput] = useState('');
-  const [output, setOutput] = useState('');
+  const [result, setResult] = useState<TranslationResult>();
+  const output = result?.text ?? '';
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const source = useRef<HTMLTextAreaElement>(null);
+  const translateButton = useRef<HTMLButtonElement>(null);
   const api = useRef<AbortController | null>(null);
   const revision = useRef(0);
   const speech = useSpeech(settings, direction, output);
   const local = settings.engine === 'device';
   const { sourceLabel, targetLabel } = getDirectionDefinition(direction);
-  const { status } = models.states[direction];
-  const translating = apiBusy || (local && models.active?.type === 'translate');
+  const translationLabel = zh ? t(targetLabel) + '译文' : `${targetLabel} translation`;
+  const model = models.states[direction];
+  const { status } = model;
+  const pending = apiBusy
+    ? { status: 'translating' as const }
+    : local && models.active?.type === 'translate'
+      ? model
+      : undefined;
+  const translating = !!pending;
   const busy = apiBusy || (local && !!models.active);
   const practiceText = direction === 'en-zh' ? input : output;
+
+  useEffect(() => {
+    if (result?.origin === 'translation' && translateButton.current) {
+      return playTranslationWave(translateButton.current);
+    }
+  }, [result]);
 
   useEffect(() => {
     if (online || status === 'ready')
@@ -98,7 +115,7 @@ export function Translator({
 
   useEffect(() => {
     setError('');
-    setOutput('');
+    setResult(undefined);
     setCopied(false);
   }, [
     settings.engine,
@@ -117,7 +134,7 @@ export function Translator({
     revision.current++;
     setInput(text);
     setError('');
-    setOutput('');
+    setResult(undefined);
     setCopied(false);
   }
 
@@ -126,7 +143,7 @@ export function Translator({
     const next = getDirectionChangeTextState(input, output);
     setDirection(swapDirection(direction));
     edit(next.sourceText);
-    setOutput(next.translatedText);
+    setResult({ text: next.translatedText, origin: 'swap' });
   }
 
   function cancel() {
@@ -145,18 +162,21 @@ export function Translator({
     if (local && (status === 'checking' || status === 'error')) return;
     setError('');
     setCopied(false);
-    setOutput('');
+    setResult(undefined);
     const request = ++revision.current;
+    function finish(text?: string) {
+      if (request === revision.current && text) setResult({ text, origin: 'translation' });
+    }
     if (local) {
       const problem = getOfflineActionError(status === 'ready', online);
       if (problem) return setError(problem);
-      const result = await models.run({
+      const text = await models.run({
         type: 'translate',
         direction,
         text: input,
         install: status === 'not_downloaded',
       });
-      if (request === revision.current && result) setOutput(result);
+      finish(text);
       return;
     }
 
@@ -165,13 +185,13 @@ export function Translator({
     setApiBusy(true);
     const timeout = window.setTimeout(() => controller.abort(), 90_000);
     try {
-      const result = await translateWithOpenAICompatibleApi(
+      const text = await translateWithOpenAICompatibleApi(
         settings.provider,
         direction,
         input.trim(),
         controller.signal,
       );
-      if (request === revision.current) setOutput(result);
+      finish(text);
     } catch (cause) {
       if (request === revision.current) {
         setError(
@@ -296,11 +316,12 @@ export function Translator({
               {direction === 'en-zh' && practiceAction}
               {translating ? (
                 <GlassButton material="tinted" className="primary" onClick={cancel}>
-                  <Icon name="spin" size={18} />
+                  <Icon name="stop" size={18} />
                   {t('Cancel')}
                 </GlassButton>
               ) : (
                 <GlassButton
+                  ref={translateButton}
                   material="tinted"
                   className="primary translate-action"
                   title={t('Translate') + ' (Ctrl/⌘ + Enter)'}
@@ -314,23 +335,12 @@ export function Translator({
             </div>
           </div>
           <div className="editor target">
-            <textarea
-              readOnly
-              id="translated-text"
+            <TranslationField
+              label={translationLabel}
               lang={direction.slice(3)}
-              aria-label={zh ? t(targetLabel) + '译文' : `${targetLabel} translation`}
-              placeholder={t(
-                translating
-                  ? status === 'downloading' && local
-                    ? 'Downloading model…'
-                    : 'Translating…'
-                  : 'Translation',
-              )}
-              value={output}
+              pending={pending}
+              result={result}
             />
-            <span className="sr-only" role="status">
-              {output && t('Translation complete')}
-            </span>
             <div className="editor-bottom">
               <GlassButton
                 className="icon-button"
@@ -371,10 +381,7 @@ export function Translator({
         <ModelRow models={models} direction={models.background} online={online} compact />
       )}
       {expanded && (
-        <Dialog
-          title={zh ? t(targetLabel) + '译文' : `${targetLabel} translation`}
-          close={() => setExpanded(false)}
-        >
+        <Dialog title={translationLabel} close={() => setExpanded(false)}>
           <div className="large-result" lang={direction.slice(3)}>
             {output}
           </div>
